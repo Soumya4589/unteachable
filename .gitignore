@@ -1,0 +1,25 @@
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Local notes and unreleased content
+CLAUDE.md
+CLAUDE.local.md
+.claude/
+private/
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+
+# Local audio tests and recordings
+recordings/
+*.wav
+*.webm
+
+# OS and editors
+.DS_Store
+.vscode/
+.idea/
