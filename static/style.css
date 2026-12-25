@@ -12,3 +12,25 @@ main {
   margin: 0 auto;
   padding: 2rem 1rem;
 }
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+
+button,
+select {
+  font: inherit;
+  padding: 0.5rem 0.75rem;
+}
+
+#conversation {
+  list-style: none;
+  padding: 0;
+}
+
+#conversation li {
+  margin: 0.75rem 0;
+}

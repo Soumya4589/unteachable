@@ -9,7 +9,14 @@
   <body>
     <main>
       <h1>Year-end project</h1>
+      <div class="controls">
+        <label>Language <select id="language"></select></label>
+        <label>Voice <select id="voice"></select></label>
+      </div>
+      <button id="record" type="button" disabled>Start talking</button>
       <p id="status" role="status">Checking the server…</p>
+      <ol id="conversation"></ol>
+      <audio id="player" controls hidden></audio>
     </main>
     <script type="module" src="/app.js"></script>
   </body>
