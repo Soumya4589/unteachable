@@ -13,7 +13,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from sarvamai.core.api_error import ApiError
 
-from app import sarvam
+from app import character, sarvam
 
 ROOT = Path(__file__).resolve().parent.parent
 load_dotenv(ROOT / ".env")
@@ -30,8 +30,12 @@ class Message(BaseModel):
     content: str = Field(min_length=1, max_length=2000)
 
 
-class ReplyRequest(BaseModel):
+class TurnRequest(BaseModel):
     language: Language
+    topic: str = Field(min_length=1, max_length=120)
+    scene: str
+    depth: str
+    notes: list[Annotated[str, Field(max_length=200)]] = Field(max_length=40)
     messages: list[Message] = Field(min_length=1, max_length=20)
 
 
@@ -75,7 +79,7 @@ def languages() -> list[dict]:
     ]
 
 
-# One turn is three calls: listen, reply, speak. The page shows each step as it finishes.
+# One turn is three calls: listen, turn, speak. The page shows each step as it finishes.
 
 
 @app.post("/api/listen")
@@ -90,10 +94,20 @@ def listen(
     return {"text": sarvam.listen(data, content_type, language)}
 
 
-@app.post("/api/reply")
-def reply(body: ReplyRequest) -> dict[str, str]:
+@app.post("/api/turn")
+def turn(body: TurnRequest) -> dict:
+    """Return what the character says, their mood and the changes to their notes."""
+    config = character.settings()
+    if body.scene not in config["scenes"] or body.depth not in config["depths"]:
+        raise HTTPException(422, "Unknown scene or depth.")
     messages = [message.model_dump() for message in body.messages]
-    return {"text": sarvam.reply(messages, body.language)}
+    try:
+        return character.turn(
+            body.topic, body.scene, body.depth, body.language, body.notes, messages
+        )
+    except (ValueError, KeyError, TypeError) as error:
+        log.error("The reply was not in the expected format: %r", error)
+        raise HTTPException(502, "The reply got mixed up. Try again.") from error
 
 
 @app.post("/api/speak")

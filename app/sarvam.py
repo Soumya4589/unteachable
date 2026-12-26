@@ -61,18 +61,18 @@ def listen(audio: bytes, content_type: str, language: str) -> str:
     return (result.transcript or "").strip()
 
 
-def reply(messages: list[dict[str, str]], language: str) -> str:
-    system = (
-        f"You are a warm, curious voice companion. Reply in {LANGUAGES[language]['style']}. "
-        "Your words are spoken aloud, so use one or two short sentences, "
-        "with no lists, emojis or markdown."
-    )
+def chat(
+    system: str, messages: list[dict[str, str]], response_format: dict, temperature: float
+) -> str:
+    """Return the reply as JSON text in the given format."""
     result = client().chat.completions_v2(
         model=REPLY_MODEL,
         messages=[{"role": "system", "content": system}, *messages],
-        max_tokens=200,
+        response_format=response_format,
+        temperature=temperature,
+        max_tokens=600,
     )
-    return (result.choices[0].message.content or "").strip()
+    return result.choices[0].message.content or ""
 
 
 def speak(text: str, language: str, voice: str) -> str:
