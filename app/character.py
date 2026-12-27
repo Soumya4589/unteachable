@@ -20,7 +20,9 @@ log = logging.getLogger("uvicorn.error")
 pool = ThreadPoolExecutor(max_workers=8)
 
 TEXT = {"type": "string"}
+FOLLOWS = 0.1  # How sure Prism must be that a question follows from the lesson.
 CONTRADICTED = 0.5  # How sure Prism must be before a note is crossed out.
+ENOUGH = 6  # With fewer facts than this, he asks only simple questions and no "what if".
 NOTES = 6  # The most he writes down from one message. With 3, taught facts got lost.
 
 
@@ -308,12 +310,42 @@ def brings_props(topic: str, heard: str, reply: str) -> bool:
         return False
 
 
-def find_problem(topic: str, numbered: str, messages: list[dict], answer: dict) -> str:
+def jumps_ahead(notes: str, heard: str, reply: str) -> bool:
+    """Tell if office questions leave what was taught, such as asking about alerts too soon."""
+    if "?" not in reply:
+        return False
+    follows = {
+        "type": "noul",
+        "instructions": "Is the student's question directly about something the teacher has "
+        "explained?",
+        "criteria": {
+            "true": "It asks about a thing or fact the teacher has said, or what happens when that "
+            "very thing goes wrong",
+            "false": "It jumps to something the teacher hasn't mentioned, such as alerts, latency, "
+            "logs, retries, rollback, deployment or testing",
+        },
+    }
+    state = {"teacher_said_before": notes, "teacher_just_said": heard, "student_said": reply}
+    try:
+        return sarvam.decide(state, {"follows": follows})["follows"].noul < FOLLOWS
+    except (ApiError, httpx.TransportError) as error:
+        log.warning("Skipped a check: %r", error)
+        return False
+
+
+def find_problem(
+    topic: str, scene: str, numbered: str, messages: list[dict], answer: dict
+) -> str:
     """Return what is wrong with his reply, written as advice to him, or "" if it is fine."""
     english = answer.get("english") or answer["say"]
     props = pool.submit(brings_props, topic, messages[-1]["content"], english)
+    heard = messages[-1]["content"]
+    jumps = pool.submit(jumps_ahead, numbered, heard, english) if scene == "office" else None
     settled = goes_back(topic, numbered, messages, answer["say"])
     problem = ""
+    if jumps and jumps.result():
+        problem += f'You were about to say this: "{english}" The question is about something the '
+        problem += "player never mentioned. Ask something simpler, about a thing they just said. "
     if settled:
         problem += f"You were about to ask this, but it is already settled: {settled}. "
         problem += "Leave it out completely. Ask about something else, or ask nothing. "
@@ -417,6 +449,10 @@ def turn(
     if language != "english":
         fields["english"] = TEXT
     words = persona(scene, student, language) | {"topic": topic}
+    world = config["scenes"][scene]
+    early = len(notes) < ENOUGH
+    if early and depth == "whatif":
+        depth = "how"  # A "what if" needs some facts to start from.
     prompt = fill(
         "character.md",
         words
@@ -424,8 +460,8 @@ def turn(
             "depth": config["depths"][depth],
             "style": sarvam.LANGUAGES[language]["style"],
             "fields": put(config["fields"][language], words),
-            "words": put(config["scenes"][scene]["words"], words),
-            "asks": config["scenes"][scene]["asks"],
+            "words": put(world["words"], words),
+            "asks": world.get("asks_early", world["asks"]) if early else world["asks"],
             "notes": numbered,
             "session": second_lesson(exam) if exam else "",
             "length": "20",
@@ -451,7 +487,7 @@ def turn(
         for _ in range(2):
             if language == "english":
                 answer["say"] = drop_comparisons(answer["say"])
-            problem = find_problem(topic, numbered, messages, answer)
+            problem = find_problem(topic, scene, numbered, messages, answer)
             if not problem:
                 break
             log.info("Trying another reply. %s", problem)
