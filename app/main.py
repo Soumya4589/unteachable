@@ -7,13 +7,13 @@ from typing import Annotated, Literal
 
 import httpx
 from dotenv import load_dotenv
-from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
+from fastapi import FastAPI, File, Form, HTTPException, Request, Response, UploadFile
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from sarvamai.core.api_error import ApiError
 
-from app import character, sarvam
+from app import character, exam, sarvam, transcript
 
 ROOT = Path(__file__).resolve().parent.parent
 load_dotenv(ROOT / ".env")
@@ -37,6 +37,40 @@ class TurnRequest(BaseModel):
     depth: str
     notes: list[Annotated[str, Field(max_length=200)]] = Field(max_length=40)
     messages: list[Message] = Field(min_length=1, max_length=20)
+
+
+class PaperRequest(BaseModel):
+    language: Language
+    topic: str = Field(min_length=1, max_length=120)
+    depth: str
+
+
+class ExamAnswerRequest(BaseModel):
+    language: Language
+    topic: str = Field(min_length=1, max_length=120)
+    scene: str
+    question: str = Field(min_length=1, max_length=300)
+    key: str = Field(min_length=1, max_length=300)
+    notes: list[Annotated[str, Field(max_length=200)]] = Field(max_length=40)
+    earlier: list[Annotated[str, Field(max_length=500)]] = Field(max_length=exam.QUESTIONS)
+
+
+class ExamAnswer(BaseModel):
+    question: str = Field(min_length=1, max_length=300)
+    key: str = Field(min_length=1, max_length=300)
+    lines: list[Annotated[str, Field(max_length=200)]] = Field(max_length=2)
+
+
+class MarkRequest(BaseModel):
+    topic: str = Field(min_length=1, max_length=120)
+    answers: list[ExamAnswer] = Field(min_length=1, max_length=exam.QUESTIONS)
+    heard: list[Annotated[str, Field(max_length=2000)]] = Field(max_length=60)
+
+
+class TranscriptRequest(BaseModel):
+    # The name becomes a file name, so allow only a date and time, never a path.
+    name: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}$")
+    text: str = Field(min_length=1, max_length=10_000)
 
 
 class SpeakRequest(BaseModel):
@@ -65,10 +99,22 @@ def network_error(_: Request, error: httpx.TransportError) -> JSONResponse:
     )
 
 
+@app.middleware("http")
+async def check_for_new_files(request: Request, call_next) -> Response:
+    """Make browsers ask if a file has changed. Without this, a refresh could mix old and new files."""
+    response = await call_next(request)
+    response.headers["Cache-Control"] = "no-cache"
+    return response
+
+
 @app.get("/api/health")
 def health() -> dict[str, bool]:
     """Report whether a key is present. Never return the key itself."""
-    return {"ok": True, "key_configured": bool(os.getenv("SARVAM_API_KEY"))}
+    return {
+        "ok": True,
+        "key_configured": bool(os.getenv("SARVAM_API_KEY")),
+        "transcripts": transcript.is_on(),
+    }
 
 
 @app.get("/api/languages")
@@ -110,11 +156,57 @@ def turn(body: TurnRequest) -> dict:
         raise HTTPException(502, "The reply got mixed up. Try again.") from error
 
 
+# The exam is three steps: write the paper, answer each question, mark all the answers.
+
+
+@app.post("/api/exam/paper")
+def exam_paper(body: PaperRequest) -> list[dict]:
+    if body.depth not in character.settings()["depths"]:
+        raise HTTPException(422, "Unknown depth.")
+    try:
+        return exam.write_paper(body.topic, body.depth, body.language)
+    except (ValueError, KeyError, TypeError) as error:
+        log.error("The exam paper was not in the expected format: %r", error)
+        raise HTTPException(502, "The exam paper got mixed up. Try again.") from error
+
+
+@app.post("/api/exam/answer")
+def exam_answer(body: ExamAnswerRequest) -> dict:
+    if body.scene not in character.settings()["scenes"]:
+        raise HTTPException(422, "Unknown scene.")
+    try:
+        return exam.answer(
+            body.topic,
+            body.scene,
+            body.language,
+            body.question,
+            body.key,
+            body.notes,
+            body.earlier,
+        )
+    except (ValueError, KeyError, TypeError) as error:
+        log.error("The exam answer was not in the expected format: %r", error)
+        raise HTTPException(502, "His answer got mixed up. Try again.") from error
+
+
+@app.post("/api/exam/marks")
+def exam_marks(body: MarkRequest) -> dict:
+    return exam.mark(body.topic, [item.model_dump() for item in body.answers], body.heard)
+
+
 @app.post("/api/speak")
 def speak(body: SpeakRequest) -> dict[str, str]:
     if body.voice not in sarvam.LANGUAGES[body.language]["voices"]:
         raise HTTPException(422, "Unknown voice for this language.")
     return {"audio": sarvam.speak(body.text, body.language, body.voice)}
+
+
+@app.post("/api/transcript")
+def save_transcript(body: TranscriptRequest) -> dict[str, bool]:
+    if not transcript.is_on():
+        raise HTTPException(404, "Transcripts are turned off.")
+    transcript.add(body.name, body.text)
+    return {"saved": True}
 
 
 # Keep this last: it handles every path not matched above.

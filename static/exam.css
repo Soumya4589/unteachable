@@ -1,0 +1,57 @@
+/* The exam */
+#sit { height: 100%; display: flex; flex-direction: column; background: #dfeaf1; }
+#sit header { display: flex; align-items: center; gap: 8px; padding: 10px 16px 6px 8px; }
+#sit header h1 { flex: 1; font: 700 20px/1.2 var(--head); }
+#sit-count { font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; }
+#sit-leave { width: 44px; height: 44px; border: 0; background: none; padding: 11px; }
+#sit-leave svg { display: block; width: 100%; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; }
+#sit-steps { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 6px; min-height: 6px; padding: 0 20px; }
+#sit-steps i { height: 6px; border-radius: 3px; background: #c2d2dd; }
+#sit-steps .done { background: var(--ink); }
+.card { flex-shrink: 0; margin: 20px 20px 0; padding: 16px 18px; border: 2px solid var(--ink); background: #fff; }
+#examiner { margin-bottom: 4px; font-size: 15px; font-weight: 700; color: #c4314b; }
+#question { font: 700 25px/1.15 var(--head); text-wrap: balance; }
+#question-english { margin-top: 5px; font-size: 14px; color: var(--quiet); }
+.hall { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; justify-content: flex-end; gap: 14px; margin-top: 18px; padding: 0 20px; border-bottom: 32px solid var(--desk); }
+#answer { font: 600 20px/1.22 var(--head); text-wrap: pretty; }
+#answer-english { margin-top: 5px; font-size: 14px; line-height: 1.35; color: var(--quiet); }
+.bubble.long #answer { font-size: 17px; }
+.bubble.long #answer-english { font-size: 13px; }
+.face svg { display: block; width: 100%; height: 100%; }
+#sit-face { flex: 0 1 250px; min-height: 0; }
+#sit footer { flex-shrink: 0; display: flex; flex-direction: column; padding: 16px 20px 20px; background: var(--paper); }
+.label { font-size: 15px; font-weight: 700; color: var(--quiet); }
+#source { min-height: 54px; margin: 2px 0 10px; font: 19px/27px var(--hand); color: #1d3f86; }
+#source.none { font: 500 16px/27px "Mukta Malar", sans-serif; color: var(--ink); }
+#sit-status { margin-top: 10px; text-align: center; font-size: 15px; color: var(--quiet); }
+.primary.dark { position: static; margin: 0; background: var(--ink); color: #fff; }
+
+/* The report card */
+#report { height: 100%; display: flex; flex-direction: column; }
+#report header { flex-shrink: 0; display: flex; justify-content: space-between; height: 176px; padding: 18px 6px 0 24px; background: var(--board); color: #f3f7f1; overflow: hidden; }
+#report header h1 { font-size: 18px; line-height: 1.3; font-weight: 600; }
+#total { margin-top: 2px; font: 800 76px/1 var(--head); color: var(--sun); }
+#total small { font-size: 34px; color: #f3f7f1; }
+#report-face { flex: 0 0 150px; align-self: flex-end; height: 156px; margin-bottom: -8px; }
+.results { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 8px 24px 12px; }
+#marks { flex: 1; min-height: 0; margin: 0 -14px 0 0; padding: 0 14px 0 0; list-style: none; overflow-y: auto; } /* Only the list scrolls, so the button is always in view. */
+#marks li { display: grid; grid-template-columns: 1fr 48px; gap: 10px; align-items: center; padding: 9px 0; border-top: 1px solid var(--line); }
+#marks li:first-child { border-top: 0; }
+#marks h2 { font-size: 17px; line-height: 1.25; font-weight: 700; }
+#marks p { margin-top: 2px; font-size: 15px; line-height: 1.3; color: var(--quiet); }
+#marks b { text-align: right; font: 700 23px/1 var(--head); }
+.got2 { color: #1a6b4a; }
+.got1 { color: #8a5a00; }
+.got0 { color: #c4314b; }
+#advice { margin: 10px 0; font-size: 16px; line-height: 1.35; font-weight: 500; }
+#report .primary { position: static; margin: 0; }
+#finish { min-height: 44px; margin-top: 6px; border: 0; background: none; font-weight: 700; text-decoration: underline; }
+
+@media (max-height: 700px) {
+  .card { margin-top: 10px; padding: 10px 14px; }
+  #question { font-size: 20px; }
+  #report header { height: 120px; padding-top: 10px; }
+  #total { font-size: 48px; }
+  #report-face { height: 112px; }
+  #answer { font-size: 17px; }
+}

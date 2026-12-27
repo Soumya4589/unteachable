@@ -74,16 +74,19 @@ input:focus-visible + span { outline: 3px solid #2f7fe0; outline-offset: 2px; }
 #time { font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; }
 #leave { width: 44px; height: 44px; border: 0; background: none; color: inherit; padding: 11px; }
 #teach button svg { display: block; width: 100%; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
-.scene { flex: 1 1 380px; min-height: 0; display: flex; flex-direction: column; gap: 14px; padding: 12px 20px 0; border-bottom: 26px solid var(--desk);
+.scene { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 14px; padding: 12px 20px 0; border-bottom: 26px solid var(--desk);
   background: linear-gradient(var(--board) 0 46%, var(--desk) 46% calc(46% + 9px), var(--wall) calc(46% + 9px)); }
 .bubble { position: relative; flex-shrink: 0; padding: 13px 16px; border-radius: 18px; background: #fff; }
 .bubble::after { content: ""; position: absolute; left: calc(50% - 10px); bottom: -9px; width: 20px; height: 20px; background: #fff; transform: rotate(45deg); }
 #line { font: 600 20px/1.22 var(--head); text-wrap: pretty; }
 #english { margin-top: 5px; font-size: 14px; line-height: 1.35; color: var(--quiet); }
 #english:empty { display: none; }
-#face { flex: 1; min-height: 0; }
+/* A long reply gets smaller letters, and the notebook gives up some room before Chintu shrinks. */
+.bubble.long #line { font-size: 17px; }
+.bubble.long #english { font-size: 13px; }
+#face { flex: 1 1 190px; min-height: 0; }
 #face svg { display: block; width: 100%; height: 100%; }
-.desk { flex: 0 0 204px; min-height: 0; padding: 0 16px; background: var(--desk); }
+.desk { flex: 0 1000 204px; min-height: 104px; padding: 0 16px; background: var(--desk); }
 .notebook { position: relative; height: 100%; padding: 12px 14px 0 46px; overflow-y: auto; border-radius: 6px 6px 0 0; background: linear-gradient(90deg, transparent 34px, #e58b9a 34px 36px, transparent 36px) var(--paper); }
 .notebook h2 { margin-bottom: 4px; font-size: 14px; line-height: 20px; font-weight: 700; color: var(--quiet); }
 #notes { margin: 0; padding: 0; min-height: 155px; list-style: none; font: 17px/31px var(--hand); color: #1d3f86; background: repeating-linear-gradient(transparent 0 29px, #c3d8ee 29px 31px); }
@@ -108,5 +111,6 @@ input:focus-visible + span { outline: 3px solid #2f7fe0; outline-offset: 2px; }
   .desk { flex-basis: 150px; }
   #mic { width: 68px; height: 68px; padding: 14px; justify-self: center; }
   #line { font-size: 18px; }
+  .bubble.long #line { font-size: 15px; }
 }
 @media (prefers-reduced-motion: reduce) { #notes .new { animation: none; } }

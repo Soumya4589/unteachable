@@ -7,6 +7,7 @@ from sarvamai import SarvamAI
 
 LISTEN_MODEL = "saaras:v4"
 REPLY_MODEL = "sarvam-105b-conversations"
+DECIDE_MODEL = "sarvam-prism"  # Picks from fixed options and never writes text.
 SPEAK_MODEL = "bulbul:v4-flash"
 
 TAMIL_VOICES = [
@@ -73,6 +74,12 @@ def chat(
         max_tokens=600,
     )
     return result.choices[0].message.content or ""
+
+
+def decide(state: dict, questions: dict) -> dict:
+    """Ask Sarvam Prism. Each answer holds a probability for every option."""
+    result = client().decisions.create(model=DECIDE_MODEL, state=state, questions=questions)
+    return result.answers
 
 
 def speak(text: str, language: str, voice: str) -> str:

@@ -1,0 +1,57 @@
+{
+  "examiners": {
+    "school": {
+      "name": "The headmaster",
+      "address": "sir"
+    },
+    "office": {
+      "name": "A tough senior engineer",
+      "address": "sir"
+    }
+  },
+  "marking": {
+    "part": {
+      "task": "Does the student's answer say at least part of the point in the answer key? Being true or on the topic is not enough.",
+      "true": "It says part of the point, even vaguely or with a wrong word",
+      "false": "It says something else, or the opposite of the point"
+    },
+    "full": {
+      "task": "Does the student's answer say the whole point in the answer key?",
+      "true": "The whole point is there and right, in any words",
+      "false": "Some of the point is missing, vague or wrong"
+    }
+  },
+  "fields": {
+    "tanglish": "- \"show\": the same words as \"say\", with every Tamil word spelled in English letters, the way people type on WhatsApp. No Tamil script at all here.\n- \"english\": a natural English translation of \"say\".\n\nExample (a different topic). Question: \"What does the heart do?\" Notebook: \"The heart cooks blood\"\n{\"mood\": \"happy\", \"say\": \"Heart blood-ஐ சமைக்கும் sir, நல்லா கொதிக்க கொதிக்க!\", \"show\": \"Heart blood-ai samaikkum sir, nallaa kodhikka kodhikka!\", \"english\": \"The heart cooks blood, sir, until it is boiling hot!\"}",
+    "tamil": "- \"english\": a natural English translation of \"say\".\n\nExample (a different topic). Question: \"What does the heart do?\" Notebook: \"The heart cooks blood\"\n{\"mood\": \"happy\", \"say\": \"இதயம் ரத்தத்தை சமைக்கும் சார், நல்லா கொதிக்க கொதிக்க!\", \"english\": \"The heart cooks blood, sir, until it is boiling hot!\"}",
+    "english": "\nExample (a different topic). Question: \"What does the heart do?\" Notebook: \"The heart cooks blood\"\n{\"mood\": \"happy\", \"say\": \"The heart cooks blood, sir, until it is boiling hot!\"}"
+  },
+  "never_told": {
+    "tanglish": {
+      "say": "Sir, அது teacher எனக்கு சொல்லவே இல்ல!",
+      "show": "Sir, adhu teacher enakku sollave illa!",
+      "english": "Sir, teacher never told me that!"
+    },
+    "tamil": {
+      "say": "சார், அத டீச்சர் எனக்கு சொல்லவே இல்ல!",
+      "english": "Sir, teacher never told me that!"
+    },
+    "english": {
+      "say": "Sir, teacher never told me that!"
+    }
+  },
+  "only_this": {
+    "tanglish": {
+      "say": "Sir, என் notebook-ல இவ்வளவு தான் இருக்கு. {lines}.",
+      "show": "Sir, en notebook-la ivvalavu dhaan irukku. {lines}.",
+      "english": "Sir, this is all my notebook has. {lines}."
+    },
+    "tamil": {
+      "say": "சார், என் நோட்டுல இவ்வளவு தான் இருக்கு. {lines}.",
+      "english": "Sir, this is all my notebook has. {lines}."
+    },
+    "english": {
+      "say": "Sir, this is all my notebook has. {lines}."
+    }
+  }
+}

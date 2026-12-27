@@ -7,6 +7,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+Thambi+2:wght@600;700;800&family=Kavivanar&family=Mukta+Malar:wght@400;500;600;700&display=swap" />
     <link rel="stylesheet" href="style.css" />
+    <link rel="stylesheet" href="exam.css" />
   </head>
   <body>
     <main id="app" data-scene="school">
@@ -72,6 +73,46 @@
           </button>
           <button id="exam" type="button">Start exam</button>
         </footer>
+      </section>
+
+      <section id="sit" hidden>
+        <header>
+          <button id="sit-leave" type="button" aria-label="Leave the exam"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg></button>
+          <h1>Chintu’s exam</h1>
+          <span id="sit-count"></span>
+        </header>
+        <div id="sit-steps" aria-hidden="true"></div>
+        <div class="card">
+          <p id="examiner"></p>
+          <h2 id="question"></h2>
+          <p id="question-english"></p>
+        </div>
+        <div class="hall">
+          <div class="bubble" aria-live="polite"><p id="answer"></p><p id="answer-english"></p></div>
+          <div id="sit-face" class="face"></div>
+        </div>
+        <footer>
+          <p class="label">What his notebook says</p>
+          <p id="source"></p>
+          <button id="next" class="primary dark" type="button">Next question</button>
+          <p id="sit-status" role="status"></p>
+        </footer>
+      </section>
+
+      <section id="report" hidden>
+        <header>
+          <div>
+            <h1>Chintu’s marks,<br />which are your marks</h1>
+            <p id="total"></p>
+          </div>
+          <div id="report-face" class="face"></div>
+        </header>
+        <div class="results">
+          <ul id="marks"></ul>
+          <p id="advice"></p>
+          <button id="again" class="primary" type="button"></button>
+          <button id="finish" type="button">Pick another topic</button>
+        </div>
       </section>
     </main>
     <script type="module" src="app.js"></script>
