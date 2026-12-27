@@ -20,18 +20,44 @@ log = logging.getLogger("uvicorn.error")
 pool = ThreadPoolExecutor(max_workers=8)
 
 TEXT = {"type": "string"}
+NOTES = 6  # The most he writes down from one message. With 3, taught facts got lost.
 
 
 @lru_cache
 def settings() -> dict:
-    """Return the scenes, depths and moods."""
+    """Return the students, scenes, depths and moods."""
     return json.loads((PROMPTS / "character.json").read_text(encoding="utf-8"))
+
+
+def put(text: str, values: dict[str, str]) -> str:
+    """Put the values into the {placeholders} of a text."""
+    return re.sub(r"\{(\w+)\}", lambda match: values.get(match[1], match[0]), text)
 
 
 def fill(filename: str, values: dict[str, str]) -> str:
     """Read a prompt file and put the values into its {placeholders}."""
-    prompt = (PROMPTS / filename).read_text(encoding="utf-8")
-    return re.sub(r"\{(\w+)\}", lambda match: values.get(match[1], match[0]), prompt)
+    return put((PROMPTS / filename).read_text(encoding="utf-8"), values)
+
+
+def persona(scene: str, student: str, language: str) -> dict[str, str]:
+    """Return who the student is and what they call the player.
+
+    To add a student, add their name and pronouns to "students" in character.json.
+    """
+    config = settings()
+    world = config["scenes"][scene]
+    return config["students"][student] | {
+        "who": world["who"],
+        "address": world["address"][language],
+        "address_english": world["address"]["tanglish"],  # For the translation under his words.
+    }
+
+
+def ready(scene: str, student: str, language: str) -> dict:
+    """Return a safe last line, for when he asks a question although the lesson is over."""
+    words = persona(scene, student, language)
+    line = {name: put(text, words) for name, text in settings()["ready"][language].items()}
+    return {"mood": "happy", **line}
 
 
 def ask(prompt: str, messages: list[dict], fields: dict, temperature: float) -> dict:
@@ -99,10 +125,11 @@ def update_notes(topic: str, numbered: str, notes: list[str], messages: list[dic
     """Return the note lines to add and the numbers of the lines to cross out."""
     # The student's last question gives a plain "yes" its meaning.
     before = messages[-2]["content"] if len(messages) > 1 else "(nothing yet)"
-    fields = {"remove": TEXT, "note1": TEXT, "note2": TEXT, "note3": TEXT}
+    names = [f"note{n}" for n in range(1, NOTES + 1)]
+    fields = {"remove": TEXT} | dict.fromkeys(names, TEXT)
     prompt = fill("notes.md", {"topic": topic, "notes": numbered, "before": before})
     answer = ask(prompt, messages[-1:], fields, temperature=0)
-    lines = [answer[name].strip() for name in ("note1", "note2", "note3")]
+    lines = [answer[name].strip() for name in names]
     numbers = {int(n) for n in re.findall(r"\d+", answer["remove"])}
     doubtful = [notes[n - 1] for n in sorted(numbers) if 1 <= n <= len(notes)]
     wrong = taken_back(topic, doubtful, before, messages[-1]) if doubtful else []
@@ -138,13 +165,167 @@ def goes_back(topic: str, numbered: str, messages: list[dict], say: str) -> str:
     return result["asks"]
 
 
+def signals(message: dict, before: str, exam: dict | None) -> tuple[bool, list[int]]:
+    """Return whether the player ended the lesson, and which missed exam questions they just answered.
+
+    Prism takes about 0.1 seconds and understood Tanglish well here, so this runs before he replies.
+    """
+    missed = exam["missed"] if exam else []
+    checks = {
+        "done": {
+            "type": "noul",
+            "instructions": "Does the teacher say that the lesson is finished, or that it is time "
+            "for the exam?",
+            "criteria": {
+                "true": "They say that's all, the topic is complete, or let's go to the exam",
+                "false": "They are still explaining, asking or answering something",
+            },
+        }
+    } | {
+        str(n): {
+            "type": "noul",
+            "instructions": {
+                "task": "Does what the teacher just said answer this exam question?",
+                "question": item["question"],
+            },
+            "criteria": {
+                "true": "It gives an answer to the question, in any words or language",
+                "false": "It is about something else, or only mentions the subject",
+            },
+        }
+        for n, item in enumerate(missed)
+    }
+    try:
+        sure = sarvam.decide(
+            {"student_had_asked": before, "teacher_said": message["content"]}, checks
+        )
+    except (ApiError, httpx.TransportError) as error:
+        log.warning("Skipped a check: %r", error)
+        return False, []
+    answered = [n for n in range(len(missed)) if sure[str(n)].noul >= 0.6]
+    return sure["done"].noul >= 0.45, answered
+
+
+def brings_props(topic: str, heard: str, reply: str) -> bool:
+    """Tell if his joke uses a thing from outside the topic, such as a soda bottle in digestion."""
+    if re.search(r"\blike (an?|the|my|when)\b", reply.lower()):
+        return True  # Nearly every stray thing came in as "like a ...".
+    prop = {
+        "type": "noul",
+        "instructions": "Does the student's reply bring in an outside object, animal or person "
+        "that has nothing to do with the topic?",
+        "criteria": {
+            "true": "It names or compares with something unrelated, such as a food, vehicle, shop, "
+            "tool, container, animal or job, which the teacher didn't mention",
+            "false": "It uses only the topic's own things, body parts, actions, feelings or "
+            "ordinary work words",
+        },
+    }
+    try:
+        state = {"topic": topic, "teacher_said": heard, "student_replied": reply}
+        return sarvam.decide(state, {"prop": prop})["prop"].noul >= 0.4
+    except (ApiError, httpx.TransportError) as error:
+        log.warning("Skipped a check: %r", error)
+        return False
+
+
+def find_problem(topic: str, numbered: str, messages: list[dict], answer: dict) -> str:
+    """Return what is wrong with his reply, written as advice to him, or "" if it is fine."""
+    english = answer.get("english") or answer["say"]
+    props = pool.submit(brings_props, topic, messages[-1]["content"], english)
+    settled = goes_back(topic, numbered, messages, answer["say"])
+    problem = ""
+    if settled:
+        problem += f"You were about to ask this, but it is already settled: {settled}. "
+        problem += "Leave it out completely. Ask about something else, or ask nothing. "
+    if props.result():
+        problem += f'You were about to say this: "{english}" It compares with something, or brings '
+        problem += "in something from outside the topic. Drop that part and say it without any "
+        problem += "comparison, using only the topic's own things and the player's words. "
+    return problem
+
+
+def second_lesson(exam: dict) -> str:
+    """Return the part of the prompt that tells him about the exam he has already sat.
+
+    He knows the questions and what he said, but not the right answers or the reasons.
+    """
+    parts = [
+        "THE EXAM YOU HAVE ALREADY SAT",
+        f"This is a second lesson, after your exam. You got {exam['total']} out of {exam['full']}. "
+        "You remember it well and you want to do better. These answers lost marks:",
+    ]
+    for n, item in enumerate(exam["missed"], 1):
+        parts.append(
+            f"{n}. You were asked: {item['question']} You said: {item['said']} "
+            f"({item['marks']} out of 2{', but the player has now explained it' if item['covered'] else ''})"
+        )
+    parts.append("You don't know what the right answers are, only that yours were not good enough.")
+    return "\n".join(parts) + "\n\n"
+
+
+def link_to_exam(item: dict, words: dict, language: str, message: dict, fields: dict) -> dict:
+    """Return his reply when the player has just explained a missed exam question.
+
+    It has a prompt of its own. Inside the long lesson prompt, he mostly forgot about the exam.
+    """
+    values = words | {
+        "question": item["question"],
+        "said": item["said"],
+        # Without this, he claimed that he had said nothing even when he had answered.
+        "mistake": "in a few words what you had answered, which was not enough"
+        if item["answered"]
+        else "that you had no answer",
+        "exam": "பரீட்சை" if language == "tamil" else "exam",
+        "style": sarvam.LANGUAGES[language]["style"],
+        "fields": put(settings()["link_fields"][language], words),
+    }
+    return ask(fill("exam_link.md", values), [message], fields, temperature=0.6)
+
+
+def next_question(exam: dict) -> str:
+    """Return what he should ask about when the player hasn't explained a missed question yet."""
+    left = [item["question"] for item in exam["missed"] if not item["covered"]]
+    if not left:
+        return "Every missed exam question is now explained. Ask nothing. Say you want the resit."
+    return (
+        "What the player just said doesn't answer any of your missed exam questions, so don't claim "
+        "that it does. React to it in a few words, then say that you still need the answer to this "
+        f'exam question: "{left[0]}"'
+    )
+
+
+def drop_comparisons(text: str) -> str:
+    """Cut "like a ..." from an English reply. That is how most stray things came in."""
+    verbs = "look|looks|sound|sounds|feel|feels|taste|smell|is|are|it's|they|you|i|we|to|would"
+    pattern = rf"\b(?!(?:{verbs})\b)(\w+) like (?:an?|my|tiny|little|small|big)\b[^,.?!]*"
+    return re.sub(pattern, r"\1", text, flags=re.IGNORECASE)
+
+
 def turn(
-    topic: str, scene: str, depth: str, language: str, notes: list[str], messages: list[dict]
+    topic: str,
+    scene: str,
+    depth: str,
+    language: str,
+    student: str,
+    notes: list[str],
+    messages: list[dict],
+    exam: dict | None = None,
+    done: bool = False,
 ) -> dict:
-    """Reply and update the notes at the same time, so the notes add no waiting."""
+    """Reply and update the notes at the same time, so the notes add no waiting.
+
+    "exam" is what he remembers of the exam in a second lesson. "done" means the player already
+    said that the topic is finished, so he asks nothing more.
+    """
     config = settings()
     numbered = "\n".join(f"{i}. {note}" for i, note in enumerate(notes, 1)) or "(empty)"
     changes = pool.submit(update_notes, topic, numbered, notes, messages)
+    before = messages[-2]["content"] if len(messages) > 1 else "(nothing yet)"
+    ended, answered = signals(messages[-1], before, exam)
+    done = done or ended
+    # Link each question to the exam only once.
+    new = [n for n in answered if not exam["missed"][n]["covered"]]
 
     # He picks his question ("new") before he speaks, so he checks it against his notes.
     fields = {"new": TEXT, "mood": {"type": "string", "enum": config["moods"]}, "say": TEXT}
@@ -152,29 +333,53 @@ def turn(
         fields["show"] = TEXT  # The same words in English letters.
     if language != "english":
         fields["english"] = TEXT
+    words = persona(scene, student, language) | {"topic": topic}
     prompt = fill(
         "character.md",
-        {
-            "topic": topic,
-            "scene": config["scenes"][scene],
+        words
+        | {
             "depth": config["depths"][depth],
             "style": sarvam.LANGUAGES[language]["style"],
-            "fields": config["fields"][language],
+            "fields": put(config["fields"][language], words),
+            "words": put(config["scenes"][scene]["words"], words),
+            "asks": config["scenes"][scene]["asks"],
             "notes": numbered,
+            "session": second_lesson(exam) if exam else "",
+            "length": "20",
         },
     )
-    answer = ask(prompt, messages, fields, temperature=0.8)
-    # Prompt rules alone did not stop him asking again, so check the reply and let him try once more.
-    settled = goes_back(topic, numbered, messages, answer["say"])
-    if settled:
-        log.info("He went back to something settled (%s). Trying another reply.", settled)
-        prompt += f"\n\nYou were about to ask this, but it is already settled: {settled}. "
-        prompt += "Leave it out completely. Ask about something else, or ask nothing."
+    if done:
+        prompt += "\n\nTHE LESSON IS OVER. The player says the topic is finished. Ask no question at "
+        prompt += 'all: "new" is "nothing". In one short happy sentence, say that you are ready for '
+        prompt += "the exam. You may name one thing you learned from your notebook."
+    elif exam and not new:
+        prompt += "\n\nTHIS REPLY\n" + next_question(exam)
+    if new and not done:
+        del fields["new"]
+        answer = link_to_exam(exam["missed"][new[0]], words, language, messages[-1], fields)
+    else:
         answer = ask(prompt, messages, fields, temperature=0.8)
+    if done:
+        if "?" in answer["say"]:
+            answer = ready(scene, student, language)
+    elif not new:
+        # Prompt rules alone did not stop him asking again or bringing in stray things, so check
+        # the reply and let him try again, at most twice.
+        for _ in range(2):
+            if language == "english":
+                answer["say"] = drop_comparisons(answer["say"])
+            problem = find_problem(topic, numbered, messages, answer)
+            if not problem:
+                break
+            log.info("Trying another reply. %s", problem)
+            prompt += f"\n\n{problem}"
+            answer = ask(prompt, messages, fields, temperature=0.8)
     return {
         **changes.result(),
         "mood": answer["mood"],
         "say": answer["say"],
         "show": answer.get("show") or answer["say"],
         "english": answer.get("english", ""),
+        "answered": answered,
+        "done": done,
     }

@@ -9,8 +9,8 @@ THE POINTS
 
 THE QUESTIONS
 - One short spoken sentence of at most 10 words, about one thing. The point must be the natural answer to it.
-- Make at least four of them simple "what" questions. For the rest: {depth} Only do this where the point really answers it.
-- Each makes sense on its own. Name the thing you ask about, never "this process", "that air" or "it".
+- Make at least four of them simple "what" questions. For the rest: {depth} Only do this where the point really answers it: the answer to a "why" question is a reason, not the same words again.
+- Each makes sense on its own. Name the thing you ask about, never "it", "this process" or "that air". Say "How does a heart valve help?", not "How does it help?"
 - Ask about the topic itself, never about a comparison, the learner or their daily life. A question must not give away an answer.
 
 EXAMPLES (a different topic, how the heart works)

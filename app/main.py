@@ -23,6 +23,7 @@ app = FastAPI()
 
 Language = Literal["tanglish", "tamil", "english"]
 MAX_AUDIO_BYTES = 5 * 1024 * 1024
+Notes = Annotated[list[Annotated[str, Field(max_length=200)]], Field(max_length=120)]
 
 
 class Message(BaseModel):
@@ -30,12 +31,29 @@ class Message(BaseModel):
     content: str = Field(min_length=1, max_length=2000)
 
 
+class MissedQuestion(BaseModel):
+    question: str = Field(min_length=1, max_length=300)
+    said: str = Field(max_length=500)
+    marks: int = Field(ge=0, le=2)
+    answered: bool = True  # False if his notebook had nothing about it.
+    covered: bool = False  # The player has explained it since.
+
+
+class PastExam(BaseModel):
+    total: int = Field(ge=0)
+    full: int = Field(ge=1)
+    missed: list[MissedQuestion] = Field(max_length=exam.QUESTIONS)
+
+
 class TurnRequest(BaseModel):
     language: Language
+    student: str = "chintu"
+    exam: PastExam | None = None  # Only in a second lesson, after an exam.
+    done: bool = False  # The player has said that the topic is finished.
     topic: str = Field(min_length=1, max_length=120)
     scene: str
     depth: str
-    notes: list[Annotated[str, Field(max_length=200)]] = Field(max_length=40)
+    notes: Notes
     messages: list[Message] = Field(min_length=1, max_length=20)
 
 
@@ -47,21 +65,24 @@ class PaperRequest(BaseModel):
 
 class ExamAnswerRequest(BaseModel):
     language: Language
+    student: str = "chintu"
     topic: str = Field(min_length=1, max_length=120)
     scene: str
     question: str = Field(min_length=1, max_length=300)
     key: str = Field(min_length=1, max_length=300)
-    notes: list[Annotated[str, Field(max_length=200)]] = Field(max_length=40)
+    notes: Notes
     earlier: list[Annotated[str, Field(max_length=500)]] = Field(max_length=exam.QUESTIONS)
 
 
 class ExamAnswer(BaseModel):
     question: str = Field(min_length=1, max_length=300)
     key: str = Field(min_length=1, max_length=300)
-    lines: list[Annotated[str, Field(max_length=200)]] = Field(max_length=2)
+    lines: list[Annotated[str, Field(max_length=200)]] = Field(max_length=exam.LINES)
 
 
 class MarkRequest(BaseModel):
+    student: str = "chintu"
+    notes: Notes
     topic: str = Field(min_length=1, max_length=120)
     answers: list[ExamAnswer] = Field(min_length=1, max_length=exam.QUESTIONS)
     heard: list[Annotated[str, Field(max_length=2000)]] = Field(max_length=60)
@@ -140,16 +161,30 @@ def listen(
     return {"text": sarvam.listen(data, content_type, language)}
 
 
+def check_choices(student: str = "chintu", scene: str = "school", depth: str = "how") -> None:
+    """Stop with an error if the page asks for a student, scene or depth that doesn't exist."""
+    config = character.settings()
+    choices = {"students": student, "scenes": scene, "depths": depth}
+    if any(choice not in config[name] for name, choice in choices.items()):
+        raise HTTPException(422, "Unknown student, scene or depth.")
+
+
 @app.post("/api/turn")
 def turn(body: TurnRequest) -> dict:
     """Return what the character says, their mood and the changes to their notes."""
-    config = character.settings()
-    if body.scene not in config["scenes"] or body.depth not in config["depths"]:
-        raise HTTPException(422, "Unknown scene or depth.")
+    check_choices(body.student, body.scene, body.depth)
     messages = [message.model_dump() for message in body.messages]
     try:
         return character.turn(
-            body.topic, body.scene, body.depth, body.language, body.notes, messages
+            body.topic,
+            body.scene,
+            body.depth,
+            body.language,
+            body.student,
+            body.notes,
+            messages,
+            body.exam.model_dump() if body.exam else None,
+            body.done,
         )
     except (ValueError, KeyError, TypeError) as error:
         log.error("The reply was not in the expected format: %r", error)
@@ -161,8 +196,7 @@ def turn(body: TurnRequest) -> dict:
 
 @app.post("/api/exam/paper")
 def exam_paper(body: PaperRequest) -> list[dict]:
-    if body.depth not in character.settings()["depths"]:
-        raise HTTPException(422, "Unknown depth.")
+    check_choices(depth=body.depth)
     try:
         return exam.write_paper(body.topic, body.depth, body.language)
     except (ValueError, KeyError, TypeError) as error:
@@ -172,13 +206,13 @@ def exam_paper(body: PaperRequest) -> list[dict]:
 
 @app.post("/api/exam/answer")
 def exam_answer(body: ExamAnswerRequest) -> dict:
-    if body.scene not in character.settings()["scenes"]:
-        raise HTTPException(422, "Unknown scene.")
+    check_choices(body.student, body.scene)
     try:
         return exam.answer(
             body.topic,
             body.scene,
             body.language,
+            body.student,
             body.question,
             body.key,
             body.notes,
@@ -191,7 +225,9 @@ def exam_answer(body: ExamAnswerRequest) -> dict:
 
 @app.post("/api/exam/marks")
 def exam_marks(body: MarkRequest) -> dict:
-    return exam.mark(body.topic, [item.model_dump() for item in body.answers], body.heard)
+    check_choices(body.student)
+    answers = [item.model_dump() for item in body.answers]
+    return exam.mark(body.topic, body.student, answers, body.heard, body.notes)
 
 
 @app.post("/api/speak")

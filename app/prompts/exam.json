@@ -16,9 +16,9 @@
       "false": "It says something else, or the opposite of the point"
     },
     "full": {
-      "task": "Does the student's answer say the whole point in the answer key?",
-      "true": "The whole point is there and right, in any words",
-      "false": "Some of the point is missing, vague or wrong"
+      "task": "Taken together, do the student's notes answer the question and carry the main idea of the answer key? Different words, extra facts and a missing small detail are all fine.",
+      "true": "A fair, kind teacher would accept the notes as a right answer to this question",
+      "false": "The main idea is missing, wrong or the opposite"
     }
   },
   "fields": {
@@ -28,16 +28,16 @@
   },
   "never_told": {
     "tanglish": {
-      "say": "Sir, அது teacher எனக்கு சொல்லவே இல்ல!",
-      "show": "Sir, adhu teacher enakku sollave illa!",
-      "english": "Sir, teacher never told me that!"
+      "say": "Sir, அது {address} எனக்கு சொல்லவே இல்ல!",
+      "show": "Sir, adhu {address} enakku sollave illa!",
+      "english": "Sir, {address_english} never told me that!"
     },
     "tamil": {
-      "say": "சார், அத டீச்சர் எனக்கு சொல்லவே இல்ல!",
-      "english": "Sir, teacher never told me that!"
+      "say": "சார், அத {address} எனக்கு சொல்லவே இல்ல!",
+      "english": "Sir, {address_english} never told me that!"
     },
     "english": {
-      "say": "Sir, teacher never told me that!"
+      "say": "Sir, {address} never told me that!"
     }
   },
   "only_this": {

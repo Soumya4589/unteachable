@@ -1,5 +1,5 @@
 // The exam and the report card. app.js runs the lesson and lends this file its voice and server helpers.
-import { FACES } from "./faces.js";
+import { face, fill } from "./student.js";
 import { record, said } from "./transcript.js";
 
 const $ = (selector) => document.querySelector(selector);
@@ -26,7 +26,7 @@ export function openExam(lesson, tools) {
     number: 0, // The question on screen, counting from 0.
     questions: [], // All five on a first exam, or only the missed ones on a resit.
     answers: [], // What gets marked.
-    said: [], // His own words, so that he doesn't repeat a joke.
+    replies: [], // What he said to each question.
     notes: lesson.notes.filter(({ gone }) => !gone).map(({ text }) => text),
   };
   $("#sit").hidden = false;
@@ -54,7 +54,7 @@ function showQuestion({ question, spoken }) {
   $("#question").textContent = spoken;
   $("#question-english").textContent = spoken === question ? "" : question;
   $(".hall .bubble").hidden = true;
-  $("#sit-face").innerHTML = FACES[lesson.scene].confused;
+  $("#sit-face").innerHTML = face(lesson.student, lesson.scene, "confused");
   $("#source").textContent = "";
 }
 
@@ -64,8 +64,8 @@ function showAnswer({ show, english, mood, lines }) {
   $(".hall .bubble").classList.toggle("long", show.length > 90);
   $("#answer").textContent = show;
   $("#answer-english").textContent = lesson.language === "english" ? "" : english;
-  $("#sit-face").innerHTML = FACES[lesson.scene][mood];
-  $("#source").textContent = lines.join(". ") || "Nothing about this.";
+  $("#sit-face").innerHTML = face(lesson.student, lesson.scene, mood);
+  $("#source").textContent = lines.slice(0, 2).join(". ") || "Nothing about this.";
   $("#source").classList.toggle("none", !lines.length);
 }
 
@@ -87,7 +87,7 @@ async function ask() {
       $("#question").textContent = "Getting the question paper…";
       $("#question-english").textContent = "";
       $(".hall .bubble").hidden = true;
-      $("#sit-face").innerHTML = FACES[lesson.scene].panic;
+      $("#sit-face").innerHTML = face(lesson.student, lesson.scene, "panic");
       $("#sit-count").textContent = "";
       $("#source").textContent = "";
       if (!lesson.paper) writePaper(lesson, tools.postJson);
@@ -104,10 +104,11 @@ async function ask() {
       language: lesson.language,
       topic: lesson.topic,
       scene: lesson.scene,
+      student: lesson.student,
       question: asked.question,
       key: asked.key, // Only to check that he doesn't blurt out what he was never taught.
       notes: current.notes,
-      earlier: current.said,
+      earlier: current.replies.map((reply) => reply.say), // So he doesn't repeat a joke.
     });
     const answering = thinking.then(async (answer) => ({
       answer,
@@ -119,11 +120,11 @@ async function ask() {
     const { answer, voice } = await answering;
     if (!stillHere()) return;
     current.answers.push({ question: asked.question, key: asked.key, lines: answer.lines });
-    current.said.push(answer.say);
+    current.replies.push(answer);
     record(
       lesson,
       `**${EXAMINER[lesson.scene]}:** ${asked.spoken}${asked.spoken === asked.question ? "" : `  \n_${asked.question}_`}\n`,
-      `${said(answer)}\n`,
+      `${said(answer, lesson)}\n`,
       `- Notebook: ${answer.lines.join(". ") || "nothing about this"}`,
       `- Answer key: ${asked.key}`,
     );
@@ -132,7 +133,7 @@ async function ask() {
     if (last) mark(); // Starts now, so the marks are usually ready when he stops talking.
     if (voice) await say(voice, $("#sit-face"), stillHere);
     if (!stillHere()) return;
-    if (last) setNext("See his marks", showMarks);
+    if (last) setNext(fill("See {his} marks", lesson.student), showMarks);
     else
       setNext("Next question", () => {
         current.number += 1;
@@ -160,8 +161,14 @@ async function say(voice, face, stillHere) {
 
 function mark() {
   const { lesson, tools, answers } = sitting;
-  const heard = lesson.messages.filter(({ role }) => role === "user").map(({ content }) => content);
-  sitting.marks = tools.postJson("/api/exam/marks", { topic: lesson.topic, answers, heard: heard.slice(-60) });
+  const heard = lesson.messages.filter(({ role, aside }) => role === "user" && !aside).map(({ content }) => content);
+  sitting.marks = tools.postJson("/api/exam/marks", {
+    topic: lesson.topic,
+    student: lesson.student,
+    answers,
+    heard: heard.slice(-60),
+    notes: sitting.notes,
+  });
   sitting.marks.catch(() => {}); // Shown by showMarks.
 }
 
@@ -170,7 +177,16 @@ async function showMarks() {
   setNext("Marking…", null);
   try {
     const { marks } = await current.marks;
-    if (sitting === current) showReport(await current.lesson.paper, marks);
+    const paper = await current.lesson.paper;
+    // Keep his words with each mark, so the second class can go back to them.
+    const results = marks.map((result, n) => ({
+      ...result,
+      ...current.questions[n],
+      said: current.replies[n].say,
+      show: current.replies[n].show,
+      answered: current.replies[n].lines.length > 0,
+    }));
+    if (sitting === current) showReport(paper, results);
   } catch (error) {
     if (sitting !== current) return;
     $("#sit-status").textContent = error.message;
@@ -207,7 +223,7 @@ function showReport(questions, newMarks) {
     ...marks.map(({ marks: got, reason }, n) => `- ${got}/2 ${questions[n].question} ${reason}`),
   );
   $("#total").innerHTML = `${total}<small>/${full}</small>`;
-  $("#report-face").innerHTML = FACES[lesson.scene][total === full ? "laugh" : total >= PASS ? "happy" : "sad"];
+  $("#report-face").innerHTML = face(lesson.student, lesson.scene, total === full ? "laugh" : total >= PASS ? "happy" : "sad");
   $("#marks").replaceChildren(
     ...marks.map(({ marks: got, reason }, n) => {
       const row = document.createElement("li");
@@ -224,17 +240,16 @@ function showReport(questions, newMarks) {
       return row;
     }),
   );
-  const lost = marks.map(({ marks: got }, n) => ({ got, question: questions[n].question })).filter(({ got }) => got < 2);
+  const lost = marks.filter(({ marks: got }) => got < 2);
   const change = before && total > addUp(before) ? `Up from ${addUp(before)}. ` : "";
-  const passed = total >= PASS ? "He passed! " : `He needs ${PASS} to pass. `;
-  const next = lost.length === 1 ? "Teach the one that lost marks. He resits only that." : `Teach the ${lost.length} that lost marks. He resits only those.`;
-  $("#advice").textContent = change + (lost.length ? passed + next : "Full marks. You taught all of it.");
+  const passed = total >= PASS ? "{He} passed! " : `{He} needs ${PASS} to pass. `;
+  const next = lost.length === 1 ? "Teach the one that lost marks. {He} resits only that." : `Teach the ${lost.length} that lost marks. {He} resits only those.`;
+  $("#advice").textContent = fill(change + (lost.length ? passed + next : "Full marks. You taught all of it."), lesson.student);
   $("#again").hidden = !lost.length;
   $("#again").textContent = lost.length === 1 ? "Teach that again" : "Teach those again";
   $("#again").onclick = () => {
     closeExam();
-    const weakest = lost.toSorted((a, b) => a.got - b.got)[0];
-    tools.teachAgain(`Start with: ${weakest.question}`);
+    tools.teachAgain();
   };
   $("#finish").onclick = tools.leave;
   $("#sit").hidden = true;

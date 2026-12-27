@@ -1,5 +1,7 @@
 import { closeExam, openExam, writePaper } from "./exam.js";
-import { FACES } from "./faces.js";
+import { back, hello } from "./lines.js";
+import { missedOnes, openMissed, pastExam, showMissed } from "./missed.js";
+import { face, fill, showStudent } from "./student.js";
 import { record, said, saveTranscripts, transcriptName } from "./transcript.js";
 
 const $ = (selector) => document.querySelector(selector);
@@ -9,14 +11,9 @@ const statusEl = $("#status");
 
 // Sarvam accepts up to 30 seconds per recording, so stop just before that.
 const MAX_RECORDING_MS = 28_000;
+const WARNING_MS = 8_000; // Count down this long before a recording stops by itself.
 const LESSON_MS = 3 * 60_000; // Only the teacher's own talking time counts.
 const MAX_MESSAGES = 19; // Enough for him to remember a whole lesson. The server allows 20.
-
-const HELLO = {
-  tanglish: { say: "வணக்கம் teacher! Notebook ready. இன்னைக்கு என்ன topic?", show: "Vanakkam teacher! Notebook ready. Innaikku enna topic?", english: "Hello teacher! My notebook is ready. What’s today’s topic?" },
-  tamil: { say: "வணக்கம் டீச்சர்! நோட்டு ரெடி. இன்னைக்கு என்ன பாடம்?", show: "வணக்கம் டீச்சர்! நோட்டு ரெடி. இன்னைக்கு என்ன பாடம்?", english: "Hello teacher! My notebook is ready. What’s today’s lesson?" },
-  english: { say: "Hello teacher! My notebook is ready. What are we learning today?", show: "Hello teacher! My notebook is ready. What are we learning today?", english: "" },
-};
 
 let languages = [];
 let lesson = null; // The current lesson, or null on the first screen.
@@ -57,8 +54,7 @@ function prepareSound() {
 }
 
 function moveMouth() {
-  const face = talker;
-  const mouth = face?.querySelector(".talk");
+  const mouth = talker?.querySelector(".talk");
   if (player.paused || player.ended || !mouth) {
     document.querySelectorAll(".talking").forEach((spot) => spot.classList.remove("talking"));
     return;
@@ -87,8 +83,8 @@ async function speak(text) {
 }
 
 // Play a voice from getVoice, and finish when it ends or is stopped.
-async function play({ audio }, face) {
-  talker = face;
+async function play({ audio }, spot) {
+  talker = spot;
   player.src = `data:audio/wav;base64,${audio}`;
   const stopped = new Promise((resolve) => player.addEventListener("pause", resolve, { once: true }));
   await player.play();
@@ -101,7 +97,7 @@ function showReply({ show, english, mood }) {
   $("#line").textContent = show;
   $(".bubble").classList.toggle("long", show.length > 90);
   $("#english").textContent = lesson.language === "english" ? "" : english;
-  $("#face").innerHTML = FACES[lesson.scene][mood];
+  $("#face").innerHTML = face(lesson.student, lesson.scene, mood);
 }
 
 function showNotes() {
@@ -123,10 +119,19 @@ function showTime() {
   $("#time").textContent = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")} left`;
 }
 
+const say = (text) => fill(text, lesson.student);
+
 function yourTurn() {
   const over = lesson.left <= 0;
+  const covered = lesson.second && missedOnes(lesson).every((item) => item.covered);
   micEl.disabled = over;
-  statusEl.textContent = over ? "Time’s up. Exam next." : "Your turn. Tap and explain.";
+  $("#exam").textContent = lesson.second ? "Resit exam" : "Start exam";
+  $("#exam").classList.toggle("ready", over || covered || lesson.done);
+  if (over) statusEl.textContent = "Time’s up. Exam next.";
+  else if (lesson.done) statusEl.textContent = say("{He}’s ready for the exam.");
+  else if (covered) statusEl.textContent = say("{He}’s got it. Add more, or resit.");
+  else if (lesson.cutOff) statusEl.textContent = "Time limit reached. Carry on from there.";
+  else statusEl.textContent = "Your turn. Tap and explain.";
 }
 
 // ---------- One turn ----------
@@ -157,7 +162,15 @@ async function startRecording() {
     const spent = performance.now() - started;
     current.left = Math.max(0, before - spent);
     showTime();
-    if (current.left === 0 || spent > MAX_RECORDING_MS) recorder?.stop();
+    const rest = Math.min(MAX_RECORDING_MS - spent, current.left);
+    if (rest <= WARNING_MS) {
+      micEl.classList.add("ending");
+      statusEl.textContent = `Finish up. Sending in ${Math.max(1, Math.ceil(rest / 1000))}…`;
+    }
+    if (rest <= 0) {
+      current.cutOff = true;
+      recorder?.stop();
+    }
   }, 200);
 
   recorder.onstop = () => {
@@ -165,10 +178,11 @@ async function startRecording() {
     stream.getTracks().forEach((track) => track.stop());
     const audio = new Blob(chunks, { type: recorder.mimeType });
     recorder = null;
-    micEl.classList.remove("recording");
+    micEl.classList.remove("recording", "ending");
     micEl.setAttribute("aria-label", "Start talking");
     if (lesson === current) takeTurn(audio, before);
   };
+  current.cutOff = false;
   recorder.start();
   micEl.classList.add("recording");
   micEl.setAttribute("aria-label", "Stop and send");
@@ -192,7 +206,7 @@ async function takeTurn(audio, timeBefore) {
       current.left = timeBefore; // Silence costs nothing.
       showTime();
       yourTurn();
-      statusEl.textContent = "He didn’t hear you. Try again.";
+      statusEl.textContent = say("{He} didn’t hear you. Try again.");
       record(current, "_(Nothing was heard.)_");
       return;
     }
@@ -200,29 +214,38 @@ async function takeTurn(audio, timeBefore) {
     current.messages.push({ role: "user", content: heard.text });
     record(current, `**Teacher:** ${heard.text}`);
 
-    statusEl.textContent = "Chintu is thinking…";
+    statusEl.textContent = say("{name} is thinking…");
     const known = current.notes.filter(({ gone }) => !gone);
     const answer = await postJson("/api/turn", {
       language: current.language,
       topic: current.topic,
       scene: current.scene,
       depth: current.depth,
+      student: current.student,
+      exam: current.second ? pastExam(current) : null,
+      done: Boolean(current.done),
       notes: known.map(({ text }) => text),
       messages: current.messages.slice(-MAX_MESSAGES), // Odd, so it starts with the player.
     });
     if (!stillHere()) return;
     current.messages.push({ role: "assistant", content: answer.say });
+    current.done = answer.done;
+    const missed = missedOnes(current); // The server numbers them in this order.
+    answer.answered.forEach((number) => (missed[number].covered = true));
     current.notes.forEach((note) => (note.fresh = false));
     answer.remove.forEach((number) => (known[number - 1].gone = true));
     record(
       current,
-      `${said(answer)}\n`,
+      `${said(answer, current)}\n`,
+      ...answer.answered.map((number) => `- Explained the exam question: ${missed[number].question}`),
+      answer.done && "- The topic is finished, so no more questions",
       ...answer.remove.map((number) => `- Crossed out: ${known[number - 1].text}`),
       ...answer.add.map((text) => `- Wrote: ${text}`),
       !answer.remove.length && !answer.add.length && "- Wrote nothing",
     );
     current.notes.push(...answer.add.map((text) => ({ text, gone: false, fresh: true })));
     showNotes();
+    showMissed(current);
     showReply(answer);
     yourTurn();
     current.busy = false; // He has answered, so the exam can start while he is still talking.
@@ -250,6 +273,7 @@ function startLesson() {
   prepareSound();
   lesson = {
     topic: $("#topic").value.trim(),
+    student: "chintu",
     scene: form.get("scene"),
     depth: form.get("depth"),
     language: form.get("language"),
@@ -271,23 +295,28 @@ function startLesson() {
   $("#teach").hidden = false;
   $("#title").textContent = lesson.topic;
   $("#heard").textContent = "";
-  const hello = HELLO[lesson.language];
-  showReply({ ...hello, mood: "happy" });
+  const greeting = hello(lesson);
+  showReply(greeting);
   showNotes();
+  openMissed(lesson);
   showTime();
   yourTurn();
-  speak(hello.say).catch((error) => {
+  greet(greeting);
+}
+
+function greet({ say: words }) {
+  speak(words).catch((error) => {
     if (lesson && error.name !== "AbortError") statusEl.textContent = error.message;
   });
 }
 
 function startExam() {
   if (recorder || lesson.busy) {
-    statusEl.textContent = "Let him finish this one first.";
+    statusEl.textContent = say("Let {him} finish this one first.");
     return;
   }
   if (!lesson.notes.some(({ gone }) => !gone)) {
-    statusEl.textContent = "His notebook is empty. Teach him something first.";
+    statusEl.textContent = say("{His} notebook is empty. Teach {him} something first.");
     return;
   }
   lesson.inExam = true;
@@ -305,15 +334,31 @@ function startExam() {
   });
 }
 
-// Back to the class with the same notebook and exam paper, and a full clock.
-function teachAgain(advice) {
+// The second class: the same notebook and exam paper, a full clock, and a student who remembers the exam.
+function teachAgain() {
   lesson.inExam = false;
+  lesson.second = true;
+  lesson.done = false;
+  lesson.cutOff = false;
   lesson.left = LESSON_MS;
-  record(lesson, "## Teaching again");
+  missedOnes(lesson).forEach((item) => (item.covered = false));
+  const { total, full } = pastExam(lesson);
+  const [worst] = missedOnes(lesson).toSorted((a, b) => a.marks - b.marks);
+  const opening = back(lesson, { total, full, question: worst.spoken });
+  // The chat must go back and forth, so a stage note stands in for the player's turn.
+  lesson.messages.push(
+    { role: "user", content: "(The exam is over. This is the second class, about the questions that lost marks.)", aside: true },
+    { role: "assistant", content: opening.say },
+  );
+  record(lesson, "## Second class\n", said(opening, lesson));
+  $("#title").textContent = "Only the missed parts";
   $("#teach").hidden = false;
-  $("#heard").textContent = advice;
+  $("#heard").textContent = "";
+  showReply(opening);
   showTime();
   yourTurn();
+  openMissed(lesson);
+  greet(opening);
 }
 
 function leaveLesson() {
@@ -340,10 +385,7 @@ $("#pick").addEventListener("submit", (event) => {
   if ($("#topic").value.trim()) startLesson();
 });
 document.querySelectorAll("[name=language]").forEach((input) => input.addEventListener("change", showVoices));
-document.querySelectorAll("[data-face]").forEach((spot) => {
-  const [scene, mood] = spot.dataset.face.split(" ");
-  spot.innerHTML = FACES[scene][mood];
-});
+showStudent("chintu");
 
 try {
   const health = await request("/api/health");

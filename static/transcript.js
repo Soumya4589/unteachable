@@ -1,4 +1,6 @@
 // Saves what happens in a test round to a file on the server's computer. See app/transcript.py.
+import { STUDENTS } from "./student.js";
+
 let on = false;
 let queue = Promise.resolve(); // One at a time, so the lines stay in order.
 
@@ -30,5 +32,5 @@ export function record(lesson, ...lines) {
     .catch((error) => console.warn("The transcript missed a step:", error)); // Never disturb the lesson.
 }
 
-// What he said, with the English below it when there is one.
-export const said = ({ show, english, mood }) => `**Chintu** (${mood}): ${show}${english ? `  \n_${english}_` : ""}`;
+// What the student said, with the English below it when there is one.
+export const said = ({ show, english, mood }, { student }) => `**${STUDENTS[student].name}** (${mood}): ${show}${english ? `  \n_${english}_` : ""}`;
