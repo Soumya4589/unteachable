@@ -12,8 +12,9 @@ export function pastExam(lesson) {
   return {
     total: lesson.results.reduce((sum, { marks }) => sum + marks, 0),
     full: lesson.results.length * 2,
-    missed: missedOnes(lesson).map(({ question, said, answered, marks, covered }) => ({
+    missed: missedOnes(lesson).map(({ question, key, said, answered, marks, covered }) => ({
       question,
+      key,
       said,
       answered,
       marks,

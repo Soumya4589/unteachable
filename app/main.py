@@ -33,10 +33,11 @@ class Message(BaseModel):
 
 class MissedQuestion(BaseModel):
     question: str = Field(min_length=1, max_length=300)
+    key: str = Field(max_length=300)  # Only for checking. He never sees it.
     said: str = Field(max_length=500)
     marks: int = Field(ge=0, le=2)
     answered: bool = True  # False if his notebook had nothing about it.
-    covered: bool = False  # The player has explained it since.
+    covered: bool = False  # The player has explained it rightly since.
 
 
 class PastExam(BaseModel):
@@ -50,6 +51,7 @@ class TurnRequest(BaseModel):
     student: str = "chintu"
     exam: PastExam | None = None  # Only in a second lesson, after an exam.
     done: bool = False  # The player has said that the topic is finished.
+    check_topic: bool = False  # At the start: is the player really teaching this topic?
     topic: str = Field(min_length=1, max_length=120)
     scene: str
     depth: str
@@ -185,6 +187,7 @@ def turn(body: TurnRequest) -> dict:
             messages,
             body.exam.model_dump() if body.exam else None,
             body.done,
+            body.check_topic,
         )
     except (ValueError, KeyError, TypeError) as error:
         log.error("The reply was not in the expected format: %r", error)

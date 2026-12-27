@@ -126,7 +126,7 @@ function yourTurn() {
   const covered = lesson.second && missedOnes(lesson).every((item) => item.covered);
   micEl.disabled = over;
   $("#exam").textContent = lesson.second ? "Resit exam" : "Start exam";
-  $("#exam").classList.toggle("ready", over || covered || lesson.done);
+  $("#exam").classList.toggle("ready", Boolean(over || covered || lesson.done));
   if (over) statusEl.textContent = "Time’s up. Exam next.";
   else if (lesson.done) statusEl.textContent = say("{He}’s ready for the exam.");
   else if (covered) statusEl.textContent = say("{He}’s got it. Add more, or resit.");
@@ -224,6 +224,7 @@ async function takeTurn(audio, timeBefore) {
       student: current.student,
       exam: current.second ? pastExam(current) : null,
       done: Boolean(current.done),
+      check_topic: !current.second && !current.notes.length,
       notes: known.map(({ text }) => text),
       messages: current.messages.slice(-MAX_MESSAGES), // Odd, so it starts with the player.
     });
@@ -231,13 +232,20 @@ async function takeTurn(audio, timeBefore) {
     current.messages.push({ role: "assistant", content: answer.say });
     current.done = answer.done;
     const missed = missedOnes(current); // The server numbers them in this order.
-    answer.answered.forEach((number) => (missed[number].covered = true));
+    answer.right.forEach((number) => (missed[number].covered = true));
+    if (answer.topic) {
+      // The player is teaching something else, so the exam must be about that too.
+      current.topic = answer.topic;
+      $("#title").textContent = answer.topic;
+      writePaper(current, postJson);
+      record(current, `_(The topic is now: ${answer.topic}.)_`);
+    }
     current.notes.forEach((note) => (note.fresh = false));
     answer.remove.forEach((number) => (known[number - 1].gone = true));
     record(
       current,
       `${said(answer, current)}\n`,
-      ...answer.answered.map((number) => `- Explained the exam question: ${missed[number].question}`),
+      ...answer.answered.map((number) => `- ${answer.right.includes(number) ? "Explained" : "Answered differently from the key"}: ${missed[number].question}`),
       answer.done && "- The topic is finished, so no more questions",
       ...answer.remove.map((number) => `- Crossed out: ${known[number - 1].text}`),
       ...answer.add.map((text) => `- Wrote: ${text}`),
@@ -248,6 +256,7 @@ async function takeTurn(audio, timeBefore) {
     showMissed(current);
     showReply(answer);
     yourTurn();
+    if (answer.topic) statusEl.textContent = `Topic changed to “${answer.topic}”.`;
     current.busy = false; // He has answered, so the exam can start while he is still talking.
     await speak(answer.say);
   } catch (error) {
@@ -369,6 +378,7 @@ function leaveLesson() {
   closeExam();
   $("#teach").hidden = true;
   $("#pick").hidden = false;
+  $("#topic").value = ""; // An old topic left here once gave an exam about the wrong subject.
 }
 
 function showVoices() {

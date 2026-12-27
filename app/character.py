@@ -20,6 +20,7 @@ log = logging.getLogger("uvicorn.error")
 pool = ThreadPoolExecutor(max_workers=8)
 
 TEXT = {"type": "string"}
+CONTRADICTED = 0.5  # How sure Prism must be before a note is crossed out.
 NOTES = 6  # The most he writes down from one message. With 3, taught facts got lost.
 
 
@@ -121,6 +122,65 @@ def only_topic(line: str, topic: str) -> bool:
     return words <= set(re.findall(r"\w+", topic.lower()))
 
 
+def contradicted(notes: list[str], message: str) -> list[str]:
+    """Return the notes that the teacher has just corrected, such as after "sorry, I said it wrongly".
+
+    The note-taker often misses these, and then the notebook says two opposite things.
+    """
+    if not notes:
+        return []
+    checks = {
+        str(n): {
+            "type": "noul",
+            "instructions": {
+                "task": "Does the teacher's message contradict or take back this note?",
+                "note": note,
+            },
+            "criteria": {
+                "true": "The message says the opposite of the note, or corrects it",
+                "false": "The note still stands, or the message is about something else",
+            },
+        }
+        for n, note in enumerate(notes)
+    }
+    try:
+        sure = sarvam.decide({"notebook": notes, "teacher_now_says": message}, checks)
+    except (ApiError, httpx.TransportError) as error:
+        log.warning("Skipped a check: %r", error)
+        return []
+    return [note for n, note in enumerate(notes) if sure[str(n)].noul >= CONTRADICTED]
+
+
+def new_topic(topic: str, message: dict) -> str:
+    """Return the subject the teacher is really teaching if it isn't the topic, or "" if it fits.
+
+    Without this, an old topic left in the box gave an exam about the wrong subject.
+    """
+    other = {
+        "type": "noul",
+        "instructions": {
+            "task": "Is the teacher teaching a different subject from the lesson's topic?",
+            "topic": topic,
+        },
+        "criteria": {
+            "true": "The message names or explains another subject that has nothing to do with "
+            "the topic",
+            "false": "The message fits the topic, is a part or example of it, or is only a "
+            "greeting or small talk",
+        },
+    }
+    try:
+        sure = sarvam.decide({"teacher_said": message["content"]}, {"other": other})
+    except (ApiError, httpx.TransportError) as error:
+        log.warning("Skipped a check: %r", error)
+        return ""
+    if sure["other"].noul < 0.9:
+        return ""
+    named = check(fill("topic.md", {"topic": topic}), message["content"], ["topic"])
+    name = named.get("topic", "").strip(" .")
+    return "" if name.lower() in ("", "none") else name[:120]
+
+
 def update_notes(topic: str, numbered: str, notes: list[str], messages: list[dict]) -> dict:
     """Return the note lines to add and the numbers of the lines to cross out."""
     # The student's last question gives a plain "yes" its meaning.
@@ -133,6 +193,7 @@ def update_notes(topic: str, numbered: str, notes: list[str], messages: list[dic
     numbers = {int(n) for n in re.findall(r"\d+", answer["remove"])}
     doubtful = [notes[n - 1] for n in sorted(numbers) if 1 <= n <= len(notes)]
     wrong = taken_back(topic, doubtful, before, messages[-1]) if doubtful else []
+    wrong += contradicted(notes, messages[-1]["content"])
     return {
         "remove": [n for n, note in enumerate(notes, 1) if note in wrong],
         "add": [
@@ -165,8 +226,11 @@ def goes_back(topic: str, numbered: str, messages: list[dict], say: str) -> str:
     return result["asks"]
 
 
-def signals(message: dict, before: str, exam: dict | None) -> tuple[bool, list[int]]:
-    """Return whether the player ended the lesson, and which missed exam questions they just answered.
+def signals(
+    message: dict, before: str, exam: dict | None
+) -> tuple[bool, list[int], list[int]]:
+    """Return whether the player ended the lesson, which missed exam questions they just answered,
+    and which of those they answered rightly.
 
     Prism takes about 0.1 seconds and understood Tanglish well here, so this runs before he replies.
     """
@@ -194,6 +258,20 @@ def signals(message: dict, before: str, exam: dict | None) -> tuple[bool, list[i
             },
         }
         for n, item in enumerate(missed)
+    } | {
+        f"right{n}": {
+            "type": "noul",
+            "instructions": {
+                "task": "Does what the teacher just said agree with this answer?",
+                "question": item["question"],
+                "answer": item["key"],
+            },
+            "criteria": {
+                "true": "It carries the main idea of the answer, in any words or language",
+                "false": "It says the opposite, something else, or nothing about it",
+            },
+        }
+        for n, item in enumerate(missed)
     }
     try:
         sure = sarvam.decide(
@@ -201,9 +279,10 @@ def signals(message: dict, before: str, exam: dict | None) -> tuple[bool, list[i
         )
     except (ApiError, httpx.TransportError) as error:
         log.warning("Skipped a check: %r", error)
-        return False, []
+        return False, [], []
     answered = [n for n in range(len(missed)) if sure[str(n)].noul >= 0.6]
-    return sure["done"].noul >= 0.45, answered
+    right = [n for n in answered if sure[f"right{n}"].noul >= 0.5]
+    return sure["done"].noul >= 0.45, answered, right
 
 
 def brings_props(topic: str, heard: str, reply: str) -> bool:
@@ -298,7 +377,7 @@ def next_question(exam: dict) -> str:
 def drop_comparisons(text: str) -> str:
     """Cut "like a ..." from an English reply. That is how most stray things came in."""
     verbs = "look|looks|sound|sounds|feel|feels|taste|smell|is|are|it's|they|you|i|we|to|would"
-    pattern = rf"\b(?!(?:{verbs})\b)(\w+) like (?:an?|my|tiny|little|small|big)\b[^,.?!]*"
+    pattern = rf"(?<![\w'’])(?!(?:{verbs})\b)(\w+) like (?:an?|my|tiny|little|small|big)\b[^,.?!]*"
     return re.sub(pattern, r"\1", text, flags=re.IGNORECASE)
 
 
@@ -312,17 +391,21 @@ def turn(
     messages: list[dict],
     exam: dict | None = None,
     done: bool = False,
+    check_topic: bool = False,
 ) -> dict:
     """Reply and update the notes at the same time, so the notes add no waiting.
 
     "exam" is what he remembers of the exam in a second lesson. "done" means the player already
-    said that the topic is finished, so he asks nothing more.
+    said that the topic is finished, so he asks nothing more. "check_topic" is for the start of a
+    lesson: if the player teaches something else, that becomes the topic.
     """
     config = settings()
+    changed = new_topic(topic, messages[-1]) if check_topic else ""
+    topic = changed or topic
     numbered = "\n".join(f"{i}. {note}" for i, note in enumerate(notes, 1)) or "(empty)"
     changes = pool.submit(update_notes, topic, numbered, notes, messages)
     before = messages[-2]["content"] if len(messages) > 1 else "(nothing yet)"
-    ended, answered = signals(messages[-1], before, exam)
+    ended, answered, right = signals(messages[-1], before, exam)
     done = done or ended
     # Link each question to the exam only once.
     new = [n for n in answered if not exam["missed"][n]["covered"]]
@@ -381,5 +464,7 @@ def turn(
         "show": answer.get("show") or answer["say"],
         "english": answer.get("english", ""),
         "answered": answered,
+        "right": right,
         "done": done,
+        "topic": changed,
     }

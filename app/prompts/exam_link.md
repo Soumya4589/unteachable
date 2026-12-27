@@ -10,7 +10,7 @@ YOUR REPLY
 It clicks: this is what the exam wanted. In two short spoken sentences, at most 35 words:
 1. Say that the exam asked this, and {mistake}.
 2. Say the right answer, using only what the player's message says. Never add a fact of your own.
-Sound relieved and a little embarrassed. Ask no question and make no comparison. Always name the exam ({exam}).
+Sound relieved and a little embarrassed. Ask no question and make no comparison. You are talking to the player, not to the examiner, so never say "sir". Always name the exam ({exam}).
 
 FIELDS
 - "mood": happy or laugh.
