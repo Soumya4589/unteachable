@@ -8,7 +8,7 @@ Built with [Sarvam AI](https://www.sarvam.ai) for the Sarvam Year-End Hackathon,
 
 ## How a round works
 
-1. **Pick a topic.** Choose School or Office, how deep the questions go (what is it, how and why, what if), and a language: Tanglish, Tamil or English.
+1. **Pick a topic.** Choose Student or Professional, how deep the questions go (what is it, how and why, what if), and a language: Tanglish, Tamil or English.
 2. **Teach by voice.** You get three minutes of talking time. Chintu replies aloud, his face changes with his mood, and his notebook fills up as you speak. If you correct yourself, he crosses out the old note.
 3. **Say you're done.** Tell him the topic is finished, and he stops asking and gets ready for the exam.
 4. **Watch the exam.** An examiner asks five questions: up to three on what you taught, and the rest on basics you may have missed. Chintu can use only his notebook.
@@ -17,7 +17,7 @@ Built with [Sarvam AI](https://www.sarvam.ai) for the Sarvam Year-End Hackathon,
 
 ## The two Chintus
 
-| | School | Office |
+| | Student | Professional |
 |---|---|---|
 | Who he is | An 11-year-old on the last bench | A junior engineer in his first month at a startup |
 | Good for | Science, maths | Tech topics |
