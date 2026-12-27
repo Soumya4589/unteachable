@@ -1,4 +1,4 @@
-import { closeExam, openExam, writePaper } from "./exam.js";
+import { closeExam, openExam, writeBasics } from "./exam.js";
 import { back, hello } from "./lines.js";
 import { missedOnes, openMissed, pastExam, showMissed } from "./missed.js";
 import { face, fill, showStudent } from "./student.js";
@@ -237,7 +237,7 @@ async function takeTurn(audio, timeBefore) {
       // The player is teaching something else, so the exam must be about that too.
       current.topic = answer.topic;
       $("#title").textContent = answer.topic;
-      writePaper(current, postJson);
+      writeBasics(current, postJson);
       record(current, `_(The topic is now: ${answer.topic}.)_`);
     }
     current.notes.forEach((note) => (note.fresh = false));
@@ -299,7 +299,7 @@ function startLesson() {
     "## Lesson",
   );
   appEl.dataset.scene = lesson.scene;
-  writePaper(lesson, postJson); // Before any teaching, so the answer key can't be bent to fit it.
+  writeBasics(lesson, postJson); // Before any teaching.
   $("#pick").hidden = true;
   $("#teach").hidden = false;
   $("#title").textContent = lesson.topic;

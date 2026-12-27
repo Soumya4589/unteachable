@@ -59,10 +59,21 @@ class TurnRequest(BaseModel):
     messages: list[Message] = Field(min_length=1, max_length=20)
 
 
-class PaperRequest(BaseModel):
+class BasicsRequest(BaseModel):
     language: Language
     topic: str = Field(min_length=1, max_length=120)
     depth: str
+
+
+class ExamQuestion(BaseModel):
+    question: str = Field(min_length=1, max_length=300)
+    key: str = Field(min_length=1, max_length=300)
+    spoken: str = Field(min_length=1, max_length=300)
+
+
+class PaperRequest(BasicsRequest):
+    notes: Notes
+    basics: list[ExamQuestion] = Field(min_length=1, max_length=exam.QUESTIONS)
 
 
 class ExamAnswerRequest(BaseModel):
@@ -194,14 +205,26 @@ def turn(body: TurnRequest) -> dict:
         raise HTTPException(502, "The reply got mixed up. Try again.") from error
 
 
-# The exam is three steps: write the paper, answer each question, mark all the answers.
+# The exam: basic questions before the lesson, the full paper after it, an answer to each question,
+# then marks for all the answers.
+
+
+@app.post("/api/exam/basics")
+def exam_basics(body: BasicsRequest) -> list[dict]:
+    check_choices(depth=body.depth)
+    try:
+        return exam.write_basics(body.topic, body.depth, body.language)
+    except (ValueError, KeyError, TypeError) as error:
+        log.error("The basic questions were not in the expected format: %r", error)
+        raise HTTPException(502, "The exam paper got mixed up. Try again.") from error
 
 
 @app.post("/api/exam/paper")
 def exam_paper(body: PaperRequest) -> list[dict]:
     check_choices(depth=body.depth)
+    basics = [item.model_dump() for item in body.basics]
     try:
-        return exam.write_paper(body.topic, body.depth, body.language)
+        return exam.write_paper(body.topic, body.depth, body.language, body.notes, basics)
     except (ValueError, KeyError, TypeError) as error:
         log.error("The exam paper was not in the expected format: %r", error)
         raise HTTPException(502, "The exam paper got mixed up. Try again.") from error

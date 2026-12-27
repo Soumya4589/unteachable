@@ -10,11 +10,24 @@ let sitting = null; // The exam being taken now, or null.
 
 // ---------- The paper ----------
 
-// Ask for the paper as soon as the lesson starts. The exam waits for it, and tries again if it failed.
-export function writePaper(lesson, postJson) {
+// Ask for the basic questions as soon as the lesson starts, so they can't be bent to fit the teaching.
+export function writeBasics(lesson, postJson) {
   const { language, topic, depth } = lesson;
-  lesson.paper = postJson("/api/exam/paper", { language, topic, depth });
-  lesson.paper.catch(() => (lesson.paper = null));
+  const asking = postJson("/api/exam/basics", { language, topic, depth });
+  lesson.basics = asking;
+  asking.catch(() => {
+    if (lesson.basics === asking) lesson.basics = null; // The exam will ask again.
+  });
+}
+
+// The first exam adds questions on what was taught. A resit keeps the same paper.
+async function getPaper({ lesson, tools, notes }) {
+  if (lesson.paper) return lesson.paper;
+  if (!lesson.basics) writeBasics(lesson, tools.postJson);
+  const { language, topic, depth } = lesson;
+  const basics = await lesson.basics;
+  lesson.paper = await tools.postJson("/api/exam/paper", { language, topic, depth, notes, basics });
+  return lesson.paper;
 }
 
 // ---------- The exam ----------
@@ -90,8 +103,7 @@ async function ask() {
       $("#sit-face").innerHTML = face(lesson.student, lesson.scene, "panic");
       $("#sit-count").textContent = "";
       $("#source").textContent = "";
-      if (!lesson.paper) writePaper(lesson, tools.postJson);
-      const paper = await lesson.paper;
+      const paper = await getPaper(current);
       if (!stillHere()) return;
       // lesson.results holds the last report, one result for each question on the paper.
       current.questions = paper.filter((_, n) => !lesson.results || lesson.results[n].marks < 2);
@@ -177,7 +189,7 @@ async function showMarks() {
   setNext("Marking…", null);
   try {
     const { marks } = await current.marks;
-    const paper = await current.lesson.paper;
+    const { paper } = current.lesson;
     // Keep his words with each mark, so the second class can go back to them.
     const results = marks.map((result, n) => ({
       ...result,

@@ -1,8 +1,8 @@
 """The exam: five questions, Chintu's answers from his notebook, and the marks.
 
 Who does what:
-1. Sarvam 105B writes the questions and the answer key when the lesson starts, and Prism
-   keeps the most basic five.
+1. Sarvam 105B writes basic questions and their answer key when the lesson starts. When the exam
+   starts, it writes more about what was taught. Prism picks three of those and two basics.
 2. Sarvam Prism finds the notebook line for each question. Chintu sees only that line,
    so what he was never taught, he can't know.
 3. Sarvam Prism decides if the point is there, partly or fully. That gives 0, 1 or 2 marks.
@@ -24,6 +24,8 @@ from app.character import PROMPTS, TEXT, ask, fill, persona, put, settings
 log = logging.getLogger("uvicorn.error")
 
 QUESTIONS = 5
+TAUGHT = 3  # How many of them are about what was taught. The rest are basics.
+TAUGHT_DRAFTS = 6
 DRAFTS = 8  # Questions written before the five easiest are kept.
 LINES = 4  # The most notebook lines used for one answer. With 2, things he was taught were missed.
 
@@ -38,10 +40,44 @@ def wording() -> dict:
     return json.loads((PROMPTS / "exam.json").read_text(encoding="utf-8"))
 
 
-def write_paper(topic: str, depth: str, language: str) -> list[dict]:
-    """Return the five questions and their answer key.
+def is_vague(question: str) -> bool:
+    """Tell if a question means nothing on its own, such as "How does it help?"."""
+    return bool(re.search(r"\b(it|its|this|that|they|them)\b", question.lower()))
 
-    This runs before any teaching, so the key can't drift to suit what was said.
+
+def fits(item: dict) -> dict:
+    """Ask Prism if the key really answers the question."""
+    return {
+        "type": "noul",
+        "instructions": {
+            "task": "Is this the natural and complete answer to the question?",
+            "question": item["question"],
+            "answer": item["key"],
+        },
+        "criteria": {
+            "true": "Someone who knows the topic would answer the question with this",
+            "false": "The question asks for something else, such as a reason or a place, or the "
+            "answer only repeats the question",
+        },
+    }
+
+
+def add_spoken(items: list[dict], language: str) -> list[dict]:
+    """Add what the examiner says aloud: Tamil for a Tamil lesson, otherwise the question itself."""
+    spoken = [item["question"] for item in items]
+    if language == "tamil" and items:
+        listed = "\n".join(f"{i}. {question}" for i, question in enumerate(spoken, 1))
+        fields = {f"tamil{i}": TEXT for i in range(1, len(items) + 1)}
+        message = [{"role": "user", "content": listed}]
+        tamil = ask(fill("exam_tamil.md", {}), message, fields, temperature=0)
+        spoken = [re.sub(r"^\d+\.\s*", "", tamil[name]) for name in fields]
+    return [{**item, "spoken": words} for item, words in zip(items, spoken, strict=True)]
+
+
+def write_basics(topic: str, depth: str, language: str) -> list[dict]:
+    """Return five basic questions and their answer key, the most basic one first.
+
+    This runs before any teaching, so these can't drift to suit what was said.
     The model writes eight, and Prism keeps the best five: points that a short lesson is likely
     to cover, with a question that the point really answers.
     """
@@ -53,57 +89,105 @@ def write_paper(topic: str, depth: str, language: str) -> list[dict]:
     prompt = fill("exam_paper.md", {"topic": topic, "depth": settings()["depths"][depth]})
     start = [{"role": "user", "content": "Write the exam."}]
     draft = ask(prompt, start, fields, temperature=0.3)
+    items = [{"question": draft[f"question{n}"], "key": draft[f"key{n}"]} for n in numbers]
 
     checks = {
         f"basic{n}": {
             "type": "noul",
             "instructions": {
                 "task": "Would nearly every teacher say this in a three-minute first lesson?",
-                "point": draft[f"key{n}"],
+                "point": item["key"],
             },
             "criteria": {
                 "true": "It is one of the main points that explain the topic to a beginner",
                 "false": "It is a detail, a side fact or an advanced point that many would skip",
             },
         }
-        for n in numbers
-    } | {
-        f"fits{n}": {
-            "type": "noul",
-            "instructions": {
-                "task": "Is this the natural and complete answer to the question?",
-                "question": draft[f"question{n}"],
-                "answer": draft[f"key{n}"],
-            },
-            "criteria": {
-                "true": "Someone who knows the topic would answer the question with this",
-                "false": "The question asks for something else, such as a reason or a place, or the "
-                "answer only repeats the question",
-            },
-        }
-        for n in numbers
-    }
+        for n, item in enumerate(items)
+    } | {f"fits{n}": fits(item) for n, item in enumerate(items)}
     sure = sarvam.decide({"topic": topic}, checks)
 
     def score(n: int) -> float:
-        # "How does it help?" means nothing on its own, so such a question goes last.
-        vague = re.search(r"\b(it|its|this|that|they|them)\b", draft[f"question{n}"].lower())
-        return 0 if vague else sure[f"basic{n}"].noul * sure[f"fits{n}"].noul
+        if is_vague(items[n]["question"]):
+            return 0
+        return sure[f"basic{n}"].noul * sure[f"fits{n}"].noul
 
-    ranked = sorted(numbers, key=score, reverse=True)
-    paper = [
-        {"question": draft[f"question{n}"], "key": draft[f"key{n}"]}
-        for n in sorted(ranked[:QUESTIONS])
+    ranked = sorted(range(len(items)), key=score, reverse=True)
+    return add_spoken([items[n] for n in ranked[:QUESTIONS]], language)
+
+
+def pick_different(items: list[dict], count: int, chosen: list[dict]) -> list[dict]:
+    """Add up to "count" items to the chosen ones, leaving out any that ask the same thing twice."""
+    pool = chosen + items
+    pairs = [(a, b) for b in range(len(chosen), len(pool)) for a in range(b)]
+    checks = {
+        f"{a}_{b}": {
+            "type": "noul",
+            "instructions": {
+                "task": "Do these two exam questions test the same fact?",
+                "first": f"{pool[a]['question']} {pool[a]['key']}",
+                "second": f"{pool[b]['question']} {pool[b]['key']}",
+            },
+            "criteria": {
+                "true": "One answer would do for both",
+                "false": "They need different answers",
+            },
+        }
+        for a, b in pairs
+    }
+    sure = sarvam.decide({"exam": "A beginner's oral exam"}, checks) if checks else {}
+    kept = list(range(len(chosen)))
+    for b in range(len(chosen), len(pool)):
+        if len(kept) == len(chosen) + count:
+            break
+        if all(sure[f"{a}_{b}"].noul < 0.4 for a in kept):
+            kept.append(b)
+    return [pool[n] for n in kept]
+
+
+def write_paper(
+    topic: str, depth: str, language: str, notes: list[str], basics: list[dict]
+) -> list[dict]:
+    """Return the exam: three questions on what was taught, then two basics that may be missing.
+
+    The keys say what is true, not what the notebook says, so wrong teaching still loses marks.
+    """
+    numbers = range(1, TAUGHT_DRAFTS + 1)
+    fields = {}
+    for n in numbers:
+        fields |= {f"question{n}": TEXT, f"key{n}": TEXT}
+    values = {"topic": topic, "depth": settings()["depths"][depth], "notes": "\n".join(notes)}
+    start = [{"role": "user", "content": "Write the questions."}]
+    draft = ask(fill("exam_taught.md", values), start, fields, temperature=0.3)
+    items = [{"question": draft[f"question{n}"], "key": draft[f"key{n}"]} for n in numbers]
+
+    checks = {f"fits{n}": fits(item) for n, item in enumerate(items)} | {
+        f"taught{n}": {
+            "type": "noul",
+            "instructions": {
+                "task": "Do the notes give an answer to this question?",
+                "question": item["question"],
+            },
+            "criteria": {
+                "true": "The notes answer it, even if the answer is vague or wrong",
+                "false": "The notes don't say anything that answers it",
+            },
+        }
+        for n, item in enumerate(items)
+    }
+    sure = sarvam.decide({"topic": topic, "notes": notes}, checks)
+    good = [
+        item
+        for n, item in enumerate(items)
+        if not is_vague(item["question"])
+        and sure[f"fits{n}"].noul >= 0.5
+        and sure[f"taught{n}"].noul >= 0.5
     ]
-
-    spoken = [item["question"] for item in paper]
-    if language == "tamil":
-        listed = "\n".join(f"{i}. {question}" for i, question in enumerate(spoken, 1))
-        fields = {f"tamil{i}": TEXT for i in range(1, QUESTIONS + 1)}
-        message = [{"role": "user", "content": listed}]
-        tamil = ask(fill("exam_tamil.md", {}), message, fields, temperature=0)
-        spoken = [re.sub(r"^\d+\.\s*", "", tamil[name]) for name in fields]
-    return [{**item, "spoken": words} for item, words in zip(paper, spoken, strict=True)]
+    taught = add_spoken(pick_different(good, TAUGHT, []), language)
+    paper = pick_different(basics, QUESTIONS - len(taught), taught)
+    # If the basics overlap too much, a repeat is better than a short exam.
+    spare = [item for item in basics if item not in paper]
+    return paper + spare[: QUESTIONS - len(paper)]
 
 
 def join(lines: list[str]) -> str:
