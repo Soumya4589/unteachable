@@ -39,8 +39,8 @@
     "english": "Okay {address_english}, I am ready! Let’s go to the exam."
   },
   "never_told": {
-    "say": "சார், அத {address} எனக்கு சொல்லவே இல்ல!",
-    "english": "Sir, {address_english} never told me that!"
+    "say": "சார், அது எனக்கு சொல்லித் தரல.",
+    "english": "Sir, I wasn’t taught that."
   },
   "only_this": {
     "say": "சார், என் நோட்டுல இவ்வளவு தான் இருக்கு. {lines}.",

@@ -42,9 +42,9 @@
     "english": "Okay {address_english}, I am ready! Let’s go to the exam."
   },
   "never_told": {
-    "say": "Sir, அது {address} எனக்கு சொல்லவே இல்ல!",
-    "show": "Sir, adhu {address} enakku sollave illa!",
-    "english": "Sir, {address_english} never told me that!"
+    "say": "Sir, அது எனக்கு சொல்லித் தரல.",
+    "show": "Sir, adhu enakku solli tharala.",
+    "english": "Sir, I wasn’t taught that."
   },
   "only_this": {
     "say": "Sir, என் notebook-ல இவ்வளவு தான் இருக்கு. {lines}.",

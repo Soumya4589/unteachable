@@ -12,7 +12,7 @@ Built with [Sarvam AI](https://www.sarvam.ai) for the Sarvam Year-End Hackathon,
    You can also add a photo or PDF of your study material. The exam then comes from it, and you can look at it while you teach. The student never sees it.
 2. **Teach by voice.** You get three minutes of talking time. The student replies aloud, with a face that changes with the mood, and the notebook fills up as you speak. If you correct yourself, the old note is crossed out. You can read the notebook in English or in your language.
 3. **Say you're done.** Say that the topic is finished, and the questions stop.
-4. **Watch the exam.** An examiner asks five questions: up to three on what you taught, and the rest on basics you may have missed. The student can use only the notebook.
+4. **Watch the exam.** An examiner asks five questions: up to three on what you taught, and the rest on basics you may have missed. The student can use only the notebook. If you never taught something, the student says so instead of guessing.
 5. **Read the report card.** You get marks out of 10, with a reason for every mark lost. 6 is a pass.
 6. **Teach the missed parts again.** The student remembers the exam and links your new explanation to the question that went wrong. A "To fix" tab shows each missed question, the answer given and what was missing. The resit has only those questions.
 

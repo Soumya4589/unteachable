@@ -34,7 +34,7 @@
     "say": "Okay {address}, I am ready! Let’s go to the exam."
   },
   "never_told": {
-    "say": "Sir, {address} never told me that!"
+    "say": "Sir, I wasn’t taught that."
   },
   "only_this": {
     "say": "Sir, this is all my notebook has. {lines}."

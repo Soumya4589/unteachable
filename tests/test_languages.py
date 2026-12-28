@@ -20,7 +20,7 @@ LINES = {  # Each fixed line, and the {placeholders} it must keep.
     "hello": {"you"},
     "back": {"you", "full", "total", "question"},
     "ready": {"address"},
-    "never_told": {"address"},
+    "never_told": set(),
     "only_this": {"lines"},
 }
 
@@ -74,6 +74,31 @@ class EveryLanguage(unittest.TestCase):
                     ready = character.ready(scene, student, name)
                     self.assertFalse(placeholders(" ".join(ready.values())))
                     self.assertTrue(words["address"] and words["gender"] in ("boy", "girl"))
+
+
+class Exam(unittest.TestCase):
+    def test_says_so_when_it_was_never_taught(self):
+        """No guess and no call to the chat model, in any language, for either student."""
+        for name, language in languages.all_languages().items():
+            for student in character.settings()["students"]:
+                with self.subTest(language=name, student=student):
+                    with patch.object(exam, "find_lines", return_value=[]):
+                        reply = exam.answer("Physics", "school", name, student, "Q?", "K.", ["A"], [])
+                    self.assertEqual(reply["say"], language["never_told"]["say"])
+                    self.assertEqual(reply["lines"], [])
+
+
+    def test_reasons_go_to_the_right_question_in_any_order(self):
+        answers = [{"question": q, "key": "K.", "lines": []} for q in ("Why is it hot?", "What is mass?")]
+        written = {"question1": "What is mass?", "reason1": "You never said what mass is."}
+        written |= {"question2": "Why is it hot", "reason2": "You never said why it is hot."}
+        who = character.settings()["students"]["chinni"]
+        with (
+            patch.object(exam, "ask", return_value=written),
+            patch.object(exam, "true_reasons", side_effect=lambda answers, reasons, *_: set(reasons)),
+        ):
+            reasons = exam.give_reasons("Physics", who, answers, [0, 0], [], [])
+        self.assertEqual(reasons, ["You never said why it is hot.", "You never said what mass is."])
 
 
 class Server(unittest.TestCase):

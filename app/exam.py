@@ -282,6 +282,34 @@ def knows_too_much(question: str, key: str, lines: list[str], said: str) -> bool
     return sarvam.decide(state, {"slip": slip})["slip"].noul >= 0.4
 
 
+def was_taught(question: str, key: str, lines: list[str]) -> bool:
+    """Tell if the notebook lines answer this question at all, even wrongly or in part.
+
+    Without this, a student who was never taught something recited any line about the topic.
+    """
+    if not lines:
+        return False
+    # One check for each line, because a good line could get lost among others.
+    checks = {
+        str(n): {
+            "type": "noul",
+            "instructions": {
+                "task": "Does this note try to answer this very question?",
+                "question": question,
+                "note": line,
+            },
+            "criteria": {
+                "true": "It gives an answer to it, even if the answer is wrong, strange or vague",
+                "false": "It is about the same topic but answers some other question",
+            },
+        }
+        for n, line in enumerate(lines)
+    }
+    sure = max(answer.noul for answer in sarvam.decide({"notes": lines}, checks).values())
+    # Never drop lines that would earn marks.
+    return sure >= 0.4 or give_marks([{"question": question, "key": key, "lines": lines}]) != [0]
+
+
 def answer(
     topic: str,
     scene: str,
@@ -292,28 +320,29 @@ def answer(
     notes: list[str],
     earlier: list[str],
 ) -> dict:
-    """Return Chintu's answer to one question, and the lines he took it from.
+    """Return the student's answer to one question, and the notebook lines it came from.
 
-    "earlier" is what he said to the other questions, so he doesn't repeat a joke.
+    "earlier" is what was said to the other questions, so that the answers don't all sound the same.
     """
     lines = find_lines(question, key, notes)
+    if not was_taught(question, key, lines):  # Say so, and never guess.
+        reply = languages.get(language)["never_told"]
+        return {
+            "mood": "sad",
+            "say": reply["say"],
+            "show": reply.get("show") or reply["say"],
+            "english": reply.get("english", ""),
+            "lines": [],
+        }
     config = settings()
-    if lines:
-        knowledge = (
-            "ALL YOU KNOW ABOUT THIS QUESTION (from your notebook)\n"
-            + "\n".join(lines)
-            + "\n\nThe first line matters most. Say one or two of these lines in your own way, even if "
-            "it sounds wrong or incomplete. "
-            "Keep its meaning and its verb. Never correct it and never add another fact. If it "
-            "doesn't really answer the question, say it anyway and sound unsure."
-        )
-    else:
-        knowledge = (
-            "NOTHING. Your notebook has nothing about this question, and you have no idea.\n"
-            "Say that {address} never told you, then make one silly guess that is clearly wrong, "
-            "by taking the words of the question too literally. If you happen to know the real answer, "
-            "or part of it, keep it out completely. Never say that your notebook says something."
-        )
+    knowledge = (
+        "ALL YOU KNOW ABOUT THIS QUESTION (from your notebook)\n"
+        + "\n".join(lines)
+        + "\n\nThe first line matters most. Say one or two of these lines in your own way, even if "
+        "it sounds wrong or incomplete. "
+        "Keep its meaning and its verb. Never correct it and never add another fact. If it "
+        "doesn't really answer the question, say it anyway and sound unsure."
+    )
     fields = {"mood": {"type": "string", "enum": config["moods"]}, "say": TEXT}
     if language == "tanglish":
         fields["show"] = TEXT
@@ -342,11 +371,11 @@ def answer(
         reply = ask(prompt, message, fields, temperature=0.4)
     if knows_too_much(question, key, lines, reply.get("english") or reply["say"]):
         log.info("He said something he was never taught. Using a safe line instead.")
-        safe = languages.get(language)["only_this" if lines else "never_told"]
+        safe = languages.get(language)["only_this"]
         words["lines"] = join(lines[:2])
         reply = {name: put(text, words) for name, text in safe.items()}
-        reply["mood"] = "confused" if lines else "panic"
-    elif reply["mood"] == "confused" and lines:
+        reply["mood"] = "confused"
+    elif reply["mood"] == "confused":
         # He often looked confused while saying the right thing.
         if give_marks([{"question": question, "key": key, "lines": lines}]) == [2]:
             reply["mood"] = "happy"
@@ -448,6 +477,11 @@ def true_reasons(
     }
 
 
+def same_words(first: str, second: str) -> bool:
+    """Tell if two texts are the same apart from capital letters, spaces and marks."""
+    return re.findall(r"\w+", first.lower()) == re.findall(r"\w+", second.lower())
+
+
 def give_reasons(
     topic: str,
     who: dict[str, str],
@@ -479,8 +513,16 @@ def give_reasons(
             log.warning("Could not write the reasons: %r", error)
 
     reasons = {}
-    for i, n in enumerate(lost, 1):
-        reason = written.get(f"reason{i}", "").strip()
+    for n in lost:
+        # It sometimes writes them in another order, so go by the question it copied, not the number.
+        reason = next(
+            (
+                written[f"reason{i}"].strip()
+                for i in range(1, len(lost) + 1)
+                if written and same_words(written[f"question{i}"], answers[n]["question"])
+            ),
+            "",
+        )
         said = " ".join([*heard, *answers[n]["lines"]]).lower()
         quotes = re.findall(r'["“](.+?)["”]', reason)
         if reason and all(quote.lower().strip(" .,") in said for quote in quotes):

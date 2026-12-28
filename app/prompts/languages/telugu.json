@@ -37,8 +37,8 @@
     "english": "Okay {address_english}, I am ready! Let’s go to the exam."
   },
   "never_told": {
-    "say": "సర్, అది {address} నాకు చెప్పనే లేదు!",
-    "english": "Sir, {address_english} never told me that!"
+    "say": "సర్, అది నాకు నేర్పించలేదు.",
+    "english": "Sir, I wasn’t taught that."
   },
   "only_this": {
     "say": "సర్, నా notebook లో ఇంతే ఉంది. {lines}.",

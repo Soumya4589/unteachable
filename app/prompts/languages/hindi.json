@@ -38,8 +38,8 @@
     "english": "Okay {address_english}, I am ready! Let’s go to the exam."
   },
   "never_told": {
-    "say": "सर, ये तो {address} ने मुझे बताया ही नहीं!",
-    "english": "Sir, {address_english} never told me that!"
+    "say": "सर, ये मुझे नहीं सिखाया गया।",
+    "english": "Sir, I wasn’t taught that."
   },
   "only_this": {
     "say": "सर, मेरी notebook में बस इतना ही है। {lines}.",
