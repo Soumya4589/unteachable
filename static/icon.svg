@@ -1,0 +1,6 @@
+<!-- The tab icon: an upside-down U for Ulta, tilted as if it just tipped over, so that it doesn't
+     look like an "n". icon.png is the same with square corners, because phones round them. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
+  <rect width="200" height="200" rx="44" fill="#ffc233" />
+  <path d="M53 164 V92 a47 47 0 0 1 94 0 V164" transform="rotate(-14 100 104)" fill="none" stroke="#1d4a3c" stroke-width="38" />
+</svg>
