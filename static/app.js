@@ -5,6 +5,7 @@ import { askToWait, clearMaterial, material, preparing, prepareTopic } from "./p
 import { endRound, sendWithPass, startRound } from "./round.js";
 import { face, fill, showStudent, STUDENTS } from "./student.js";
 import { record, said, saveTranscripts, transcriptName } from "./transcript.js";
+import { showVoices, stopSample } from "./voices.js";
 
 const $ = (selector) => document.querySelector(selector);
 const appEl = $("#app");
@@ -330,7 +331,7 @@ function startLesson() {
     scene: form.get("scene"),
     depth: form.get("depth"),
     language: form.get("language"),
-    voice: $("#voice").value,
+    voice: form.get("voice"),
     notes: [],
     messages: [],
     left: LESSON_MS,
@@ -429,10 +430,10 @@ function leaveLesson() {
   $("#topic").value = ""; // An old topic left here once gave an exam about the wrong subject.
 }
 
-function showVoices() {
+function pickVoices() {
   const form = new FormData($("#pick"));
-  const { voices } = languages.find(({ id }) => id === form.get("language"));
-  $("#voice").replaceChildren(...voices[STUDENTS[form.get("student")].voices].map((voice) => new Option(voice.split("_").join(" "), voice)));
+  const { id, voices } = languages.find(({ id }) => id === form.get("language"));
+  showVoices(id, voices[STUDENTS[form.get("student")].voices]);
 }
 
 // One button for each choice, with the first one picked.
@@ -453,7 +454,7 @@ function showChoices(spot, name, choices, onChange) {
 
 function pickStudent() {
   showStudent(new FormData($("#pick")).get("student"));
-  if (languages.length) showVoices();
+  if (languages.length) pickVoices();
 }
 
 $("#more").addEventListener("click", () => openHeard(!$("#heard").classList.contains("open")));
@@ -468,6 +469,7 @@ $("#pick").addEventListener("submit", async (event) => {
   event.preventDefault();
   if (preparing()) return askToWait();
   if (!$("#topic").value.trim() || !languages.length) return;
+  stopSample();
   prepareSound(); // Before the wait below, because browsers want this straight after the tap.
   const button = $("#pick .primary");
   button.disabled = true;
@@ -489,8 +491,8 @@ prepareTopic(request, () => new FormData($("#pick")).get("language"));
 try {
   const health = await request("/api/health");
   languages = await request("/api/languages");
-  showChoices($("#languages"), "language", languages.map(({ id, native }) => ({ value: id, label: native })), showVoices);
-  showVoices();
+  showChoices($("#languages"), "language", languages.map(({ id, native }) => ({ value: id, label: native })), pickVoices);
+  pickVoices();
   saveTranscripts(health.transcripts);
   if (health.transcripts) $("#pick-status").textContent = "Testing: this round’s words are saved in the transcripts folder.";
   if (!health.key_configured) $("#pick-status").textContent = "Add the API key to .env, then restart the server.";

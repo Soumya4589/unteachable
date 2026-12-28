@@ -10,7 +10,7 @@ Built with [Sarvam AI](https://www.sarvam.ai) for the Sarvam Year-End Hackathon,
 
 1. **Pick a topic.** Choose Student or Professional, how deep the questions go (what is it, how and why, what if), and a language: Tanglish, Tamil, English, Hindi, Telugu, Kannada or Malayalam. You can say the topic instead of typing it.
    You can also add a photo or PDF of your study material. The exam then comes from it, and you can look at it while you teach. The student never sees it.
-2. **Teach by voice.** You get three minutes of talking time. The student replies aloud, with a face that changes with the mood, and the notebook fills up as you speak. If you correct yourself, the old note is crossed out. You can read the notebook in English or in your language.
+2. **Teach by voice.** First choose the student’s voice, and tap play to hear each one. You get three minutes of talking time. The student replies aloud, with a face that changes with the mood, and the notebook fills up as you speak. If you correct yourself, the old note is crossed out. You can read the notebook in English or in your language.
 3. **Say you're done.** Say that the topic is finished, and the questions stop.
 4. **Watch the exam.** An examiner asks five questions: up to three on what you taught, and the rest on basics you may have missed. The student can use only the notebook. If you never taught something, the student says so instead of guessing.
 5. **Read the report card.** You get marks out of 10, with a reason for every mark lost. 6 is a pass.
@@ -84,6 +84,7 @@ The server is Python with FastAPI. The page is plain HTML, CSS and JavaScript, w
 - `app/languages.py`: loads the language files
 - `app/sarvam.py`: every call to Sarvam
 - `app/limits.py`: limits for the live link, so visitors can’t use up the credits
+- `app/samples.py`: saves a sample of each voice for the first screen. Run it after adding a voice
 - `app/transcript.py`: saves test rounds, when turned on
 - `app/prompts/`: the personality, the languages and all the other prompts, kept apart from the code
 - `static/`: everything the browser loads

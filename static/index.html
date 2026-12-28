@@ -48,7 +48,11 @@
             <legend>Teach in</legend>
             <div class="segments four" id="languages"></div>
           </fieldset>
-          <label class="voice"><span data-say="{name}’s voice (for testing)">Chintu’s voice (for testing)</span> <select id="voice"></select></label>
+          <fieldset>
+            <legend data-say="{name}’s voice">Chintu’s voice</legend>
+            <div id="voices"></div>
+            <p id="voice-status" role="status"></p>
+          </fieldset>
           <p id="pick-status" role="status"></p>
           <button class="primary">Start the class</button>
         </div>

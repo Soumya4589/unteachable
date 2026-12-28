@@ -65,14 +65,14 @@ def decide(state: dict, questions: dict) -> dict:
     return result.answers
 
 
-def speak(text: str, language: str, voice: str) -> str:
-    """Return WAV audio as base64."""
+def speak(text: str, language: str, voice: str, codec: str = "wav") -> str:
+    """Return the audio as base64."""
     result = client().text_to_speech.convert(
         text=text,
         model=SPEAK_MODEL,
         language_code=languages.get(language)["code"],
         speaker=voice,
-        output_audio_codec="wav",
+        output_audio_codec=codec,
     )
     limits.spend(len(text) * LETTER)
     return result.audios[0]

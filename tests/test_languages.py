@@ -9,7 +9,7 @@ from unittest.mock import patch
 
 from fastapi.testclient import TestClient
 
-from app import character, exam, languages, material, sarvam
+from app import character, exam, languages, material, samples, sarvam
 from app.main import app
 from tests.scripts import has_script, only_scripts
 
@@ -65,6 +65,12 @@ class EveryLanguage(unittest.TestCase):
             self.assertGreater(len(set(languages.voices(name))), 1)
             tag = f"_{language['code'][:2]}_"
             self.assertTrue(all(tag in voice for voice in languages.voices(name)))
+
+    def test_every_voice_has_a_sample_to_play(self):
+        """If this fails, run: .venv/bin/python -m app.samples"""
+        wanted = {samples.path(name, voice) for name, _ in self.each() for voice in languages.voices(name)}
+        self.assertEqual(wanted, set(samples.FOLDER.glob("*.mp3")))
+        self.assertTrue(all(file.stat().st_size > 1000 for file in wanted))
 
     def test_prompts_are_filled_for_both_students(self):
         for name, _ in self.each():
