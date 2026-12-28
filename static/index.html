@@ -81,7 +81,10 @@
           <div id="material" tabindex="0" role="region" aria-label="Your study material" hidden></div>
         </div>
         <footer>
-          <p id="heard"></p>
+          <div class="heard">
+            <p id="heard" tabindex="-1"></p>
+            <button id="more" type="button" aria-expanded="false" aria-controls="heard" hidden>Read more</button>
+          </div>
           <p id="status" role="status"></p>
           <button id="mic" type="button" aria-label="Start talking">
             <svg class="mic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5 11a7 7 0 0 0 14 0M12 18v3" /></svg>

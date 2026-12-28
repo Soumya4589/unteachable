@@ -473,7 +473,7 @@ def turn(
         },
     )
     if done:
-        prompt += "\n\nTHE LESSON IS OVER. The player says the topic is finished. Ask no question at "
+        prompt += "\n\nTHE LESSON IS OVER. The topic is finished or the time is up. Ask no question at "
         prompt += 'all: "new" is "nothing". In one short happy sentence, say that you are ready for '
         prompt += "the exam. You may name one thing you learned from your notebook."
     elif exam and not new:

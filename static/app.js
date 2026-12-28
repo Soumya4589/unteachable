@@ -14,6 +14,7 @@ const statusEl = $("#status");
 const MAX_RECORDING_MS = 28_000;
 const WARNING_MS = 8_000; // Count down this long before a recording stops by itself.
 const LESSON_MS = 3 * 60_000; // Only the teacher's own talking time counts.
+const LAST_MS = 3_000; // With this little time left, the student asks nothing more.
 const MAX_MESSAGES = 19; // Enough for him to remember a whole lesson. The server allows 20.
 
 let languages = [];
@@ -132,6 +133,24 @@ async function translateNotes() {
   if (lesson === current) showNotes();
 }
 
+// What the player said, two lines at first. "Read more" opens the rest.
+function openHeard(open) {
+  $("#heard").classList.toggle("open", open);
+  $("#heard").tabIndex = open ? 0 : -1; // So that the keyboard can scroll it.
+  $("#more").textContent = open ? "Show less" : "Read more";
+  $("#more").setAttribute("aria-expanded", open);
+}
+
+function showHeard(text) {
+  const spot = $("#heard");
+  spot.textContent = text;
+  spot.scrollTop = 0;
+  openHeard(false);
+  $("#more").hidden = true; // Measure the text without the button beside it.
+  // Letters can stick out by a few pixels, so look for at least half a hidden line.
+  $("#more").hidden = spot.scrollHeight - spot.clientHeight < 10;
+}
+
 function showTime() {
   const seconds = Math.ceil(lesson.left / 1000);
   $("#time").textContent = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")} left`;
@@ -228,7 +247,7 @@ async function takeTurn(audio, timeBefore) {
       record(current, "_(Nothing was heard.)_");
       return;
     }
-    $("#heard").textContent = `You said: ${heard.text}`;
+    showHeard(`You said: ${heard.text}`);
     current.messages.push({ role: "user", content: heard.text });
     record(current, `**Teacher:** ${heard.text}`);
 
@@ -241,7 +260,7 @@ async function takeTurn(audio, timeBefore) {
       depth: current.depth,
       student: current.student,
       exam: current.second ? pastExam(current) : null,
-      done: Boolean(current.done),
+      done: Boolean(current.done) || current.left <= LAST_MS,
       check_topic: !current.second && !current.notes.length && !current.material,
       notes: known.map(({ text }) => text),
       messages: current.messages.slice(-MAX_MESSAGES), // Odd, so it starts with the player.
@@ -325,7 +344,7 @@ function startLesson() {
   $("#pick").hidden = true;
   $("#teach").hidden = false;
   $("#title").textContent = lesson.topic;
-  $("#heard").textContent = "";
+  showHeard("");
   const greeting = hello(lesson);
   showReply(greeting);
   $("#translate").hidden = !lesson.words.translates;
@@ -385,7 +404,7 @@ function teachAgain() {
   record(lesson, "## Second class\n", said(opening, lesson));
   $("#title").textContent = "Only the missed parts";
   $("#teach").hidden = false;
-  $("#heard").textContent = "";
+  showHeard("");
   showReply(opening);
   showTime();
   yourTurn();
@@ -432,6 +451,7 @@ function pickStudent() {
   if (languages.length) showVoices();
 }
 
+$("#more").addEventListener("click", () => openHeard(!$("#heard").classList.contains("open")));
 $("#translate").addEventListener("click", () => {
   lesson.translated = !lesson.translated;
   translateNotes();
