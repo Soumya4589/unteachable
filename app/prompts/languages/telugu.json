@@ -44,7 +44,7 @@
     "say": "సర్, నా notebook లో ఇంతే ఉంది. {lines}.",
     "english": "Sir, this is all my notebook has. {lines}."
   },
-  "fields": "- \"english\": a natural English translation of \"say\".\n\nExample (a different topic). The player said: \"Heart blood ని pump చేస్తుంది\"\n{\"new\": \"does blood splash when you jump\", \"mood\": \"confused\", \"say\": \"Pump ఆ {address}? అయితే నేను గెంతితే blood లోపల చిందుతుందా?\", \"english\": \"A pump, {address_english}? Then does the blood splash inside when I jump?\"}",
+  "fields": "- \"english\": a natural English translation of \"say\".\n\nExample (a different topic). The player said: \"Heart blood ని pump చేస్తుంది\"\n{\"new\": \"where the pumped blood goes\", \"mood\": \"confused\", \"say\": \"Heart pump చేసే blood ఎక్కడికి వెళ్తుంది {address}?\", \"english\": \"Where does the blood go after the heart pumps it, {address_english}?\"}",
   "link_fields": "- \"english\": a natural English translation of \"say\".\n\nExample (a different topic). The exam asked where blood goes, and you had said that blood is red.\n{\"mood\": \"happy\", \"say\": \"అయ్యో {address}, exam లో blood ఎక్కడికి వెళ్తుంది అని అడిగారు, నేను red అని చెప్పేశాను! అది body అంతా వెళ్తుంది.\", \"english\": \"Oh no {address_english}, the exam asked where blood goes, and I said it is red! It goes all over the body.\"}",
   "exam_fields": "- \"english\": a natural English translation of \"say\".\n\nExample (a different topic). Question: \"What does the heart do?\" Notebook: \"The heart cooks blood\"\n{\"mood\": \"happy\", \"say\": \"Heart blood ని వండుతుంది సర్, బాగా మరిగించి మరిగించి!\", \"english\": \"The heart cooks blood, sir, until it is boiling hot!\"}"
 }

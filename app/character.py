@@ -20,8 +20,9 @@ log = logging.getLogger("uvicorn.error")
 pool = ThreadPoolExecutor(max_workers=8)
 
 TEXT = {"type": "string"}
+USEFUL = 0.5  # How sure Prism must be that a reply is a serious one about the topic.
 FOLLOWS = 0.1  # How sure Prism must be that a question follows from the lesson.
-CONTRADICTED = 0.5  # How sure Prism must be before a note is crossed out.
+CONTRADICTED = 0.8  # How sure Prism must be before a note is crossed out.
 ENOUGH = 6  # With fewer facts than this, he asks only simple questions and no "what if".
 NOTES = 6  # The most he writes down from one message. With 3, taught facts got lost.
 
@@ -124,7 +125,7 @@ def only_topic(line: str, topic: str) -> bool:
     return words <= set(re.findall(r"\w+", topic.lower()))
 
 
-def contradicted(notes: list[str], message: str) -> list[str]:
+def contradicted(notes: list[str], message: str, before: str = "(nothing yet)") -> list[str]:
     """Return the notes that the teacher has just corrected, such as after "sorry, I said it wrongly".
 
     The note-taker often misses these, and then the notebook says two opposite things.
@@ -140,13 +141,14 @@ def contradicted(notes: list[str], message: str) -> list[str]:
             },
             "criteria": {
                 "true": "The message says the opposite of the note, or corrects it",
-                "false": "The note still stands, or the message is about something else",
+                "false": "The note still stands, the message is about something else, or it says what "
+                "would happen in a special case, such as a fault, an illness or a 'what if'",
             },
         }
         for n, note in enumerate(notes)
     }
     try:
-        sure = sarvam.decide({"notebook": notes, "teacher_now_says": message}, checks)
+        sure = sarvam.decide({"notebook": notes, "student_had_asked": before, "teacher_now_says": message}, checks)
     except (ApiError, httpx.TransportError) as error:
         log.warning("Skipped a check: %r", error)
         return []
@@ -195,7 +197,7 @@ def update_notes(topic: str, numbered: str, notes: list[str], messages: list[dic
     numbers = {int(n) for n in re.findall(r"\d+", answer["remove"])}
     doubtful = [notes[n - 1] for n in sorted(numbers) if 1 <= n <= len(notes)]
     wrong = taken_back(topic, doubtful, before, messages[-1]) if doubtful else []
-    wrong += contradicted(notes, messages[-1]["content"])
+    wrong += contradicted(notes, messages[-1]["content"], before)
     return {
         "remove": [n for n, note in enumerate(notes, 1) if note in wrong],
         "add": [
@@ -287,73 +289,76 @@ def signals(
     return sure["done"].noul >= 0.45, answered, right
 
 
-def brings_props(topic: str, heard: str, reply: str) -> bool:
-    """Tell if his joke uses a thing from outside the topic, such as a soda bottle in digestion."""
-    if re.search(r"\blike (an?|the|my|when)\b", reply.lower()):
-        return True  # Nearly every stray thing came in as "like a ...".
-    prop = {
-        "type": "noul",
-        "instructions": "Does the student's reply bring in an outside object, animal or person "
-        "that has nothing to do with the topic?",
-        "criteria": {
-            "true": "It names or compares with something unrelated, such as a food, vehicle, shop, "
-            "tool, container, animal or job, which the teacher didn't mention",
-            "false": "It uses only the topic's own things, body parts, actions, feelings or "
-            "ordinary work words",
+def judge_question(topic: str, notes: str, heard: str, reply: str) -> dict[str, float]:
+    """Ask Prism how sure it is of three things about a reply: that it stays on the topic, that it
+    follows from what was taught, and that it brings in something from outside. {} if it failed."""
+    checks = {
+        "useful": {
+            "type": "noul",
+            "instructions": "Is this a sensible reply from a student who wants to understand the "
+            "topic, with nothing silly in it?",
+            "criteria": {
+                "true": "It asks for a meaning, a reason, a step, an example, a difference or a "
+                "case that would make the explanation more complete, or it sums up what was taught",
+                "false": "It is a joke or a fantasy, it treats things as if they were alive, it "
+                "takes a word in a silly way, or it is about the student's own things",
+            },
+        },
+        "follows": {
+            "type": "noul",
+            "instructions": "Is the student's question directly about something the teacher has "
+            "explained?",
+            "criteria": {
+                "true": "It asks about a thing or fact the teacher has said, or what happens when "
+                "that very thing changes or goes wrong",
+                "false": "It jumps to something the teacher hasn't mentioned",
+            },
+        },
+        "prop": {
+            "type": "noul",
+            "instructions": "Does the student's reply bring in an outside object, animal or person "
+            "that has nothing to do with the topic?",
+            "criteria": {
+                "true": "It names or compares with something unrelated, such as a food, vehicle, "
+                "shop, tool, container, animal or job, which the teacher didn't mention",
+                "false": "It uses only the topic's own things, actions or ordinary words, or a "
+                "real example of what was taught",
+            },
         },
     }
-    try:
-        state = {"topic": topic, "teacher_said": heard, "student_replied": reply}
-        return sarvam.decide(state, {"prop": prop})["prop"].noul >= 0.4
-    except (ApiError, httpx.TransportError) as error:
-        log.warning("Skipped a check: %r", error)
-        return False
-
-
-def jumps_ahead(notes: str, heard: str, reply: str) -> bool:
-    """Tell if office questions leave what was taught, such as asking about alerts too soon."""
-    if "?" not in reply:
-        return False
-    follows = {
-        "type": "noul",
-        "instructions": "Is the student's question directly about something the teacher has "
-        "explained?",
-        "criteria": {
-            "true": "It asks about a thing or fact the teacher has said, or what happens when that "
-            "very thing goes wrong",
-            "false": "It jumps to something the teacher hasn't mentioned, such as alerts, latency, "
-            "logs, retries, rollback, deployment or testing",
-        },
+    state = {
+        "topic": topic,
+        "teacher_said_before": notes,
+        "teacher_just_said": heard,
+        "student_replied": reply,
     }
-    state = {"teacher_said_before": notes, "teacher_just_said": heard, "student_said": reply}
     try:
-        return sarvam.decide(state, {"follows": follows})["follows"].noul < FOLLOWS
+        return {name: answer.noul for name, answer in sarvam.decide(state, checks).items()}
     except (ApiError, httpx.TransportError) as error:
         log.warning("Skipped a check: %r", error)
-        return False
+        return {}
 
 
-def find_problem(
-    topic: str, scene: str, numbered: str, messages: list[dict], answer: dict
-) -> str:
-    """Return what is wrong with his reply, written as advice to him, or "" if it is fine."""
+def find_problem(topic: str, numbered: str, messages: list[dict], answer: dict) -> str:
+    """Return what is wrong with the reply, written as advice to the student, or "" if it is fine."""
     english = answer.get("english") or answer["say"]
-    props = pool.submit(brings_props, topic, messages[-1]["content"], english)
     heard = messages[-1]["content"]
-    jumps = pool.submit(jumps_ahead, numbered, heard, english) if scene == "office" else None
+    judged = pool.submit(judge_question, topic, numbered, heard, english)
     settled = goes_back(topic, numbered, messages, answer["say"])
+    sure = judged.result()
     problem = ""
-    if jumps and jumps.result():
-        problem += f'You were about to say this: "{english}" The question is about something the '
-        problem += "player never mentioned. Ask something simpler, about a thing they just said. "
+    if sure.get("useful", 1) < USEFUL:
+        problem += "It is silly, or doesn't help you understand the topic. Ask a serious question "
+        problem += "about a gap in what the player explained. "
+    if "?" in english and sure.get("follows", 1) < FOLLOWS:
+        problem += "The question is about something the player never mentioned. Ask something "
+        problem += "simpler, about a thing they said. "
+    if sure.get("prop", 0) >= 0.4 or re.search(r"\blike (an?|the|my|when)\b", english.lower()):
+        problem += "It compares with something, or brings in something from outside the topic. "
+        problem += "Leave that out, and use only the topic's own things and the player's words. "
     if settled:
-        problem += f"You were about to ask this, but it is already settled: {settled}. "
-        problem += "Leave it out completely. Ask about something else, or ask nothing. "
-    if props.result():
-        problem += f'You were about to say this: "{english}" It compares with something, or brings '
-        problem += "in something from outside the topic. Drop that part and say it without any "
-        problem += "comparison, using only the topic's own things and the player's words. "
-    return problem
+        problem += f"This is already settled: {settled}. Ask about something else, or ask nothing. "
+    return f'You were about to say this: "{english}" {problem}' if problem else ""
 
 
 def second_lesson(exam: dict) -> str:
@@ -482,12 +487,12 @@ def turn(
         if "?" in answer["say"]:
             answer = ready(scene, student, language)
     elif not new:
-        # Prompt rules alone did not stop him asking again or bringing in stray things, so check
-        # the reply and let him try again, at most twice.
+        # Prompt rules alone did not stop silly or repeated questions, so check the reply and
+        # allow another try, at most twice.
         for _ in range(2):
             if language == "english":
                 answer["say"] = drop_comparisons(answer["say"])
-            problem = find_problem(topic, scene, numbered, messages, answer)
+            problem = find_problem(topic, numbered, messages, answer)
             if not problem:
                 break
             log.info("Trying another reply. %s", problem)

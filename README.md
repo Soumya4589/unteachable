@@ -24,7 +24,7 @@ Chintu is a boy and Chinni is a girl, each with their own drawings and voices. B
 |---|---|---|
 | Who they are | An 11-year-old on the last bench | A junior engineer in the first month at a startup |
 | Good for | Science, maths | Tech topics |
-| How they ask | Take your words literally and get funny ideas | Start simple, then try real situations built from what you taught |
+| How they ask | Look for a gap: a word, a reason or a step you haven't explained | The same, then try real situations built from what you taught |
 | Examiner | The headmaster | A tough senior engineer |
 
 ## Built with Sarvam

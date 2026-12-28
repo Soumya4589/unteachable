@@ -46,7 +46,7 @@
     "say": "சார், என் நோட்டுல இவ்வளவு தான் இருக்கு. {lines}.",
     "english": "Sir, this is all my notebook has. {lines}."
   },
-  "fields": "- \"english\": a natural English translation of \"say\".\n\nExample (a different topic). The player said: \"இதயம் ரத்தத்தை பம்ப் செய்யும்\"\n{\"new\": \"does blood splash when he jumps\", \"mood\": \"confused\", \"say\": \"பம்ப்பா {address}? அப்போ நான் குதிச்சா ரத்தம் உள்ள தெறிக்குமா?\", \"english\": \"A pump, {address_english}? Then does the blood splash inside when I jump?\"}",
+  "fields": "- \"english\": a natural English translation of \"say\".\n\nExample (a different topic). The player said: \"இதயம் ரத்தத்தை பம்ப் செய்யும்\"\n{\"new\": \"where the pumped blood goes\", \"mood\": \"confused\", \"say\": \"இதயம் பம்ப் செய்யுற ரத்தம் எங்க போகும் {address}?\", \"english\": \"Where does the blood go after the heart pumps it, {address_english}?\"}",
   "link_fields": "- \"english\": a natural English translation of \"say\".\n\nExample (a different topic). The exam asked where blood goes, and you had said that blood is red.\n{\"mood\": \"happy\", \"say\": \"அய்யோ {address}, பரீட்சையில ரத்தம் எங்க போகும்னு தான் கேட்டாங்க, நான் சிவப்புன்னு சொல்லிட்டேன்! அது உடம்பு முழுக்க போகும்.\", \"english\": \"Oh no {address_english}, the exam asked where blood goes, and I said it is red! It goes all over the body.\"}",
   "exam_fields": "- \"english\": a natural English translation of \"say\".\n\nExample (a different topic). Question: \"What does the heart do?\" Notebook: \"The heart cooks blood\"\n{\"mood\": \"happy\", \"say\": \"இதயம் ரத்தத்தை சமைக்கும் சார், நல்லா கொதிக்க கொதிக்க!\", \"english\": \"The heart cooks blood, sir, until it is boiling hot!\"}"
 }
