@@ -1,0 +1,49 @@
+{
+  "order": 7,
+  "label": "Malayalam",
+  "native": "മലയാളം",
+  "code": "ml-IN",
+  "script": "MALAYALAM",
+  "listen_mode": "codemix",
+  "voices": {
+    "boy": [
+      "midhun_ml_companion",
+      "sreejith_ml_customer"
+    ],
+    "girl": [
+      "anagha_ml_companion",
+      "nimisha_ml_companion"
+    ]
+  },
+  "style": "simple everyday spoken Malayalam, the way friends talk, never formal or bookish. Write Malayalam words in Malayalam script. The English words that people really use, such as the topic's terms, stay in Latin script",
+  "exam_word": "exam",
+  "exam_style": "simple spoken Malayalam in Malayalam script, with the topic's technical words kept in English letters",
+  "translate_mode": "modern-colloquial",
+  "address": {
+    "school": "ടീച്ചർ",
+    "office": "പാർട്ണർ"
+  },
+  "hello": {
+    "say": "നമസ്കാരം {you}! എന്റെ notebook ready. ഇന്നത്തെ topic എന്താ?",
+    "english": "Hello {You}! My notebook is ready. What’s today’s topic?"
+  },
+  "back": {
+    "say": "{you}, exam ൽ {full} ൽ {total} മാത്രം! “{question}” എന്ന് ചോദിച്ചു, എനിക്ക് ശരിയായി പറയാൻ പറ്റിയില്ല. അത് ഒന്നുകൂടി പഠിപ്പിക്കൂ!",
+    "english": "{You}, I got only {total} out of {full} in the exam! They asked that, and I couldn’t answer it well. Please teach me that again!"
+  },
+  "ready": {
+    "say": "ശരി {address}, ഞാൻ ready! Exam ന് പോകാം.",
+    "english": "Okay {address_english}, I am ready! Let’s go to the exam."
+  },
+  "never_told": {
+    "say": "സാർ, അത് {address} എനിക്ക് പറഞ്ഞുതന്നതേയില്ല!",
+    "english": "Sir, {address_english} never told me that!"
+  },
+  "only_this": {
+    "say": "സാർ, എന്റെ notebook ൽ ഇത്രയേ ഉള്ളൂ. {lines}.",
+    "english": "Sir, this is all my notebook has. {lines}."
+  },
+  "fields": "- \"english\": a natural English translation of \"say\".\n\nExample (a different topic). The player said: \"Heart blood നെ pump ചെയ്യും\"\n{\"new\": \"does blood splash when you jump\", \"mood\": \"confused\", \"say\": \"Pump ആണോ {address}? അപ്പോ ഞാൻ ചാടിയാൽ blood അകത്ത് തെറിക്കുമോ?\", \"english\": \"A pump, {address_english}? Then does the blood splash inside when I jump?\"}",
+  "link_fields": "- \"english\": a natural English translation of \"say\".\n\nExample (a different topic). The exam asked where blood goes, and you had said that blood is red.\n{\"mood\": \"happy\", \"say\": \"അയ്യോ {address}, exam ൽ blood എവിടെ പോകും എന്നാ ചോദിച്ചത്, ഞാൻ red ആണെന്ന് പറഞ്ഞുപോയി! അത് body മുഴുവൻ പോകും.\", \"english\": \"Oh no {address_english}, the exam asked where blood goes, and I said it is red! It goes all over the body.\"}",
+  "exam_fields": "- \"english\": a natural English translation of \"say\".\n\nExample (a different topic). Question: \"What does the heart do?\" Notebook: \"The heart cooks blood\"\n{\"mood\": \"happy\", \"say\": \"Heart blood നെ വേവിക്കും സാർ, നന്നായി തിളപ്പിച്ച് തിളപ്പിച്ച്!\", \"english\": \"The heart cooks blood, sir, until it is boiling hot!\"}"
+}

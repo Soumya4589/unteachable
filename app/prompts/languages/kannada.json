@@ -1,0 +1,51 @@
+{
+  "order": 6,
+  "label": "Kannada",
+  "native": "ಕನ್ನಡ",
+  "code": "kn-IN",
+  "script": "KANNADA",
+  "listen_mode": "codemix",
+  "voices": {
+    "boy": [
+      "chetan_kn_conversation",
+      "darshan_kn_customer",
+      "prajwal_kn_narration"
+    ],
+    "girl": [
+      "chaitra_kn_conversation",
+      "sahana_kn_customer",
+      "spoorthi_kn_customer"
+    ]
+  },
+  "style": "simple everyday spoken Kannada, the way friends talk, never formal or bookish. Write Kannada words in Kannada script. The English words that people really use, such as the topic's terms, stay in Latin script",
+  "exam_word": "exam",
+  "exam_style": "simple spoken Kannada in Kannada script, with the topic's technical words kept in English letters",
+  "translate_mode": "modern-colloquial",
+  "address": {
+    "school": "ಟೀಚರ್",
+    "office": "ಪಾರ್ಟ್ನರ್"
+  },
+  "hello": {
+    "say": "ನಮಸ್ಕಾರ {you}! ನನ್ನ notebook ready. ಇವತ್ತಿನ topic ಏನು?",
+    "english": "Hello {You}! My notebook is ready. What’s today’s topic?"
+  },
+  "back": {
+    "say": "{you}, exam ನಲ್ಲಿ {full} ಕ್ಕೆ {total} ಮಾತ್ರ! “{question}” ಅಂತ ಕೇಳಿದ್ರು, ನನಗೆ ಸರಿಯಾಗಿ ಹೇಳೋಕೆ ಆಗ್ಲಿಲ್ಲ. ಅದನ್ನ ಮತ್ತೆ ಹೇಳಿಕೊಡಿ!",
+    "english": "{You}, I got only {total} out of {full} in the exam! They asked that, and I couldn’t answer it well. Please teach me that again!"
+  },
+  "ready": {
+    "say": "ಸರಿ {address}, ನಾನು ready! Exam ಗೆ ಹೋಗೋಣ.",
+    "english": "Okay {address_english}, I am ready! Let’s go to the exam."
+  },
+  "never_told": {
+    "say": "ಸರ್, ಅದನ್ನ {address} ನನಗೆ ಹೇಳೇ ಇಲ್ಲ!",
+    "english": "Sir, {address_english} never told me that!"
+  },
+  "only_this": {
+    "say": "ಸರ್, ನನ್ನ notebook ನಲ್ಲಿ ಇಷ್ಟೇ ಇರೋದು. {lines}.",
+    "english": "Sir, this is all my notebook has. {lines}."
+  },
+  "fields": "- \"english\": a natural English translation of \"say\".\n\nExample (a different topic). The player said: \"Heart blood ಅನ್ನು pump ಮಾಡುತ್ತೆ\"\n{\"new\": \"does blood splash when you jump\", \"mood\": \"confused\", \"say\": \"Pump ಆ {address}? ಹಾಗಾದ್ರೆ ನಾನು ಜಿಗಿದ್ರೆ blood ಒಳಗೆ ಚೆಲ್ಲುತ್ತಾ?\", \"english\": \"A pump, {address_english}? Then does the blood splash inside when I jump?\"}",
+  "link_fields": "- \"english\": a natural English translation of \"say\".\n\nExample (a different topic). The exam asked where blood goes, and you had said that blood is red.\n{\"mood\": \"happy\", \"say\": \"ಅಯ್ಯೋ {address}, exam ನಲ್ಲಿ blood ಎಲ್ಲಿಗೆ ಹೋಗುತ್ತೆ ಅಂತ ಕೇಳಿದ್ರು, ನಾನು red ಅಂತ ಹೇಳಿಬಿಟ್ಟೆ! ಅದು ಇಡೀ body ಗೆ ಹೋಗುತ್ತೆ.\", \"english\": \"Oh no {address_english}, the exam asked where blood goes, and I said it is red! It goes all over the body.\"}",
+  "exam_fields": "- \"english\": a natural English translation of \"say\".\n\nExample (a different topic). Question: \"What does the heart do?\" Notebook: \"The heart cooks blood\"\n{\"mood\": \"happy\", \"say\": \"Heart blood ಅನ್ನು ಬೇಯಿಸುತ್ತೆ ಸರ್, ಚೆನ್ನಾಗಿ ಕುದಿಸಿ ಕುದಿಸಿ!\", \"english\": \"The heart cooks blood, sir, until it is boiling hot!\"}"
+}

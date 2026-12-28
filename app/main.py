@@ -2,27 +2,35 @@
 
 import logging
 import os
-from pathlib import Path
+from pathlib import Path as FilePath
 from typing import Annotated, Literal
 
 import httpx
 from dotenv import load_dotenv
-from fastapi import FastAPI, File, Form, HTTPException, Request, Response, UploadFile
+from fastapi import FastAPI, File, Form, HTTPException, Path, Request, Response, UploadFile
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, Field
+from pydantic import AfterValidator, BaseModel, Field
 from sarvamai.core.api_error import ApiError
 
-from app import character, exam, sarvam, transcript
+from app import character, exam, languages, material, sarvam, transcript
 
-ROOT = Path(__file__).resolve().parent.parent
+ROOT = FilePath(__file__).resolve().parent.parent
 load_dotenv(ROOT / ".env")
 
 log = logging.getLogger("uvicorn.error")
 app = FastAPI()
 
-Language = Literal["tanglish", "tamil", "english"]
+
+def known_language(language: str) -> str:
+    if language not in languages.all_languages():
+        raise ValueError("Unknown language.")
+    return language
+
+
+Language = Annotated[str, AfterValidator(known_language)]
 MAX_AUDIO_BYTES = 5 * 1024 * 1024
+MAX_MATERIAL_BYTES = 10 * 1024 * 1024
 Notes = Annotated[list[Annotated[str, Field(max_length=200)]], Field(max_length=120)]
 
 
@@ -63,6 +71,7 @@ class BasicsRequest(BaseModel):
     language: Language
     topic: str = Field(min_length=1, max_length=120)
     depth: str
+    material: str = Field("", max_length=material.MAX_CHARACTERS)  # The player's own study material.
 
 
 class ExamQuestion(BaseModel):
@@ -99,6 +108,13 @@ class MarkRequest(BaseModel):
     topic: str = Field(min_length=1, max_length=120)
     answers: list[ExamAnswer] = Field(min_length=1, max_length=exam.QUESTIONS)
     heard: list[Annotated[str, Field(max_length=2000)]] = Field(max_length=60)
+
+
+class TranslateRequest(BaseModel):
+    language: Language
+    lines: list[Annotated[str, Field(min_length=1, max_length=200)]] = Field(
+        min_length=1, max_length=120
+    )
 
 
 class TranscriptRequest(BaseModel):
@@ -152,11 +168,62 @@ def health() -> dict[str, bool]:
 
 
 @app.get("/api/languages")
-def languages() -> list[dict]:
+def list_languages() -> list[dict]:
+    """Return what the page needs for each language: names, voices and the student's fixed lines."""
+    shown = ("label", "native", "voices", "address", "hello", "back")
     return [
-        {"id": key, "label": value["label"], "voices": value["voices"]}
-        for key, value in sarvam.LANGUAGES.items()
+        {"id": key, "translates": bool(value["translate_mode"])} | {name: value[name] for name in shown}
+        for key, value in languages.all_languages().items()
     ]
+
+
+def read_audio(audio: UploadFile) -> tuple[bytes, str]:
+    """Return a recording and its type, or stop with an error if it is too long."""
+    data = audio.file.read(MAX_AUDIO_BYTES + 1)
+    if len(data) > MAX_AUDIO_BYTES:
+        raise HTTPException(413, "That recording is too long.")
+    # Browsers send "audio/webm;codecs=opus". Sarvam wants only the first part.
+    return data, (audio.content_type or "audio/webm").split(";")[0]
+
+
+# Before the lesson: say the topic instead of typing it, or add study material.
+
+
+@app.post("/api/topic")
+def spoken_topic(
+    audio: Annotated[UploadFile, File()], language: Annotated[Language, Form()]
+) -> dict[str, str]:
+    data, content_type = read_audio(audio)
+    return {"topic": sarvam.topic_from_speech(data, content_type, language)[:120]}
+
+
+@app.post("/api/material")
+def add_material(file: Annotated[UploadFile, File()]) -> dict[str, str]:
+    """Start reading a photo or PDF. The page then asks for the result until it is ready."""
+    kind = file.content_type or ""
+    if kind not in material.KINDS:
+        raise HTTPException(415, "Use a PDF, or a JPG or PNG photo.")
+    data = file.file.read(MAX_MATERIAL_BYTES + 1)
+    if len(data) > MAX_MATERIAL_BYTES:
+        raise HTTPException(413, "That file is too big. Use one under 10 MB.")
+    # A plain name of our own, because the player's file name could hold private details.
+    return {"job": sarvam.start_reading(f"material{material.KINDS[kind]}", data, kind)}
+
+
+@app.get("/api/material/{job}")
+def get_material(job: Annotated[str, Path(pattern=r"^[A-Za-z0-9_-]{8,80}$")]) -> dict:
+    try:
+        return material.result(job)
+    except material.Unreadable as error:
+        raise HTTPException(422, str(error)) from error
+
+
+@app.post("/api/translate")
+def translate(body: TranslateRequest) -> dict[str, list[str]]:
+    """Translate new notebook lines, which are kept in English, into the lesson's language."""
+    if not languages.get(body.language)["translate_mode"]:
+        raise HTTPException(422, "The notebook is already in this language.")
+    return {"lines": list(character.pool.map(lambda line: sarvam.translate(line, body.language), body.lines))}
 
 
 # One turn is three calls: listen, turn, speak. The page shows each step as it finishes.
@@ -166,11 +233,7 @@ def languages() -> list[dict]:
 def listen(
     audio: Annotated[UploadFile, File()], language: Annotated[Language, Form()]
 ) -> dict[str, str]:
-    data = audio.file.read(MAX_AUDIO_BYTES + 1)
-    if len(data) > MAX_AUDIO_BYTES:
-        raise HTTPException(413, "That recording is too long.")
-    # Browsers send "audio/webm;codecs=opus". Sarvam wants only the first part.
-    content_type = (audio.content_type or "audio/webm").split(";")[0]
+    data, content_type = read_audio(audio)
     return {"text": sarvam.listen(data, content_type, language)}
 
 
@@ -213,7 +276,7 @@ def turn(body: TurnRequest) -> dict:
 def exam_basics(body: BasicsRequest) -> list[dict]:
     check_choices(depth=body.depth)
     try:
-        return exam.write_basics(body.topic, body.depth, body.language)
+        return exam.write_basics(body.topic, body.depth, body.language, body.material)
     except (ValueError, KeyError, TypeError) as error:
         log.error("The basic questions were not in the expected format: %r", error)
         raise HTTPException(502, "The exam paper got mixed up. Try again.") from error
@@ -224,7 +287,9 @@ def exam_paper(body: PaperRequest) -> list[dict]:
     check_choices(depth=body.depth)
     basics = [item.model_dump() for item in body.basics]
     try:
-        return exam.write_paper(body.topic, body.depth, body.language, body.notes, basics)
+        return exam.write_paper(
+            body.topic, body.depth, body.language, body.notes, basics, body.material
+        )
     except (ValueError, KeyError, TypeError) as error:
         log.error("The exam paper was not in the expected format: %r", error)
         raise HTTPException(502, "The exam paper got mixed up. Try again.") from error
@@ -246,7 +311,7 @@ def exam_answer(body: ExamAnswerRequest) -> dict:
         )
     except (ValueError, KeyError, TypeError) as error:
         log.error("The exam answer was not in the expected format: %r", error)
-        raise HTTPException(502, "His answer got mixed up. Try again.") from error
+        raise HTTPException(502, "The answer got mixed up. Try again.") from error
 
 
 @app.post("/api/exam/marks")
@@ -258,7 +323,7 @@ def exam_marks(body: MarkRequest) -> dict:
 
 @app.post("/api/speak")
 def speak(body: SpeakRequest) -> dict[str, str]:
-    if body.voice not in sarvam.LANGUAGES[body.language]["voices"]:
+    if body.voice not in languages.voices(body.language):
         raise HTTPException(422, "Unknown voice for this language.")
     return {"audio": sarvam.speak(body.text, body.language, body.voice)}
 

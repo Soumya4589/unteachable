@@ -1,6 +1,6 @@
 A teacher is teaching "{topic}". The student had just asked: {before}
 
-The message is what the teacher said next, in Tamil, English or a mix. Write down what the teacher says is NOT true.
+The message is what the teacher said next, in an Indian language, English or a mix. Write down what the teacher says is NOT true.
 
 - "english": the message in plain English. Say who does what in every sentence, and keep every "not".
 - "denied": the one thing the teacher says no to, as a full sentence without the "not". Use "nothing" if the message has no "not", "no" or "sorry" about a fact.

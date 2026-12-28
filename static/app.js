@@ -1,7 +1,8 @@
 import { closeExam, openExam, writeBasics } from "./exam.js";
 import { back, hello } from "./lines.js";
 import { missedOnes, openMissed, pastExam, showMissed } from "./missed.js";
-import { face, fill, showStudent } from "./student.js";
+import { askToWait, clearMaterial, material, preparing, prepareTopic } from "./prepare.js";
+import { face, fill, showStudent, STUDENTS } from "./student.js";
 import { record, said, saveTranscripts, transcriptName } from "./transcript.js";
 
 const $ = (selector) => document.querySelector(selector);
@@ -102,9 +103,9 @@ function showReply({ show, english, mood }) {
 
 function showNotes() {
   $("#notes").replaceChildren(
-    ...lesson.notes.map(({ text, gone, fresh }) => {
+    ...lesson.notes.map(({ text, local, gone, fresh }) => {
       const item = document.createElement("li");
-      item.textContent = text;
+      item.textContent = (lesson.translated && local) || text;
       item.classList.toggle("gone", gone);
       item.classList.toggle("new", fresh);
       return item;
@@ -112,6 +113,23 @@ function showNotes() {
   );
   const notebook = $(".notebook");
   notebook.scrollTop = notebook.scrollHeight;
+}
+
+// The notebook is kept in English, because the exam works best that way. This shows it in the
+// lesson's language instead, and translates only the lines that are new.
+async function translateNotes() {
+  const current = lesson;
+  $("#translate").setAttribute("aria-pressed", Boolean(current.translated));
+  $("#translate").textContent = current.translated ? "Show in English" : `Show in ${current.words.label}`;
+  const waiting = current.translated ? current.notes.filter(({ local }) => !local) : [];
+  if (!waiting.length) return showNotes();
+  try {
+    const { lines } = await postJson("/api/translate", { language: current.language, lines: waiting.map(({ text }) => text) });
+    waiting.forEach((note, n) => (note.local = lines[n]));
+  } catch (error) {
+    if (lesson === current) statusEl.textContent = error.message;
+  }
+  if (lesson === current) showNotes();
 }
 
 function showTime() {
@@ -224,7 +242,7 @@ async function takeTurn(audio, timeBefore) {
       student: current.student,
       exam: current.second ? pastExam(current) : null,
       done: Boolean(current.done),
-      check_topic: !current.second && !current.notes.length,
+      check_topic: !current.second && !current.notes.length && !current.material,
       notes: known.map(({ text }) => text),
       messages: current.messages.slice(-MAX_MESSAGES), // Odd, so it starts with the player.
     });
@@ -253,6 +271,7 @@ async function takeTurn(audio, timeBefore) {
     );
     current.notes.push(...answer.add.map((text) => ({ text, gone: false, fresh: true })));
     showNotes();
+    if (current.translated) translateNotes();
     showMissed(current);
     showReply(answer);
     yourTurn();
@@ -282,7 +301,9 @@ function startLesson() {
   prepareSound();
   lesson = {
     topic: $("#topic").value.trim(),
-    student: "chintu",
+    student: form.get("student"),
+    words: languages.find(({ id }) => id === form.get("language")),
+    material: material(),
     scene: form.get("scene"),
     depth: form.get("depth"),
     language: form.get("language"),
@@ -295,7 +316,8 @@ function startLesson() {
   record(
     lesson,
     `# ${lesson.topic}\n`,
-    `World: ${lesson.scene}. Depth: ${lesson.depth}. Language: ${lesson.language}. Voice: ${lesson.voice}.\n`,
+    `Student: ${lesson.student}. World: ${lesson.scene}. Depth: ${lesson.depth}. Language: ${lesson.language}. Voice: ${lesson.voice}.\n`,
+    lesson.material && "The exam comes from study material that the player added.\n",
     "## Lesson",
   );
   appEl.dataset.scene = lesson.scene;
@@ -306,7 +328,8 @@ function startLesson() {
   $("#heard").textContent = "";
   const greeting = hello(lesson);
   showReply(greeting);
-  showNotes();
+  $("#translate").hidden = !lesson.words.translates;
+  translateNotes();
   openMissed(lesson);
   showTime();
   yourTurn();
@@ -331,13 +354,13 @@ function startExam() {
   lesson.inExam = true;
   player.pause();
   $("#teach").hidden = true;
-  const { voices } = languages.find(({ id }) => id === lesson.language);
+  const { boy, girl } = lesson.words.voices;
   openExam(lesson, {
     postJson,
     getVoice,
     play,
     stop: () => player.pause(),
-    examinerVoice: voices.findLast((voice) => voice !== lesson.voice),
+    examinerVoice: [...girl, ...boy].findLast((voice) => voice !== lesson.voice),
     leave: leaveLesson,
     teachAgain,
   });
@@ -378,28 +401,57 @@ function leaveLesson() {
   closeExam();
   $("#teach").hidden = true;
   $("#pick").hidden = false;
+  clearMaterial();
   $("#topic").value = ""; // An old topic left here once gave an exam about the wrong subject.
 }
 
 function showVoices() {
-  const id = new FormData($("#pick")).get("language");
-  const { voices } = languages.find((language) => language.id === id);
-  $("#voice").replaceChildren(...voices.map((voice) => new Option(voice.split("_").join(" "), voice)));
+  const form = new FormData($("#pick"));
+  const { voices } = languages.find(({ id }) => id === form.get("language"));
+  $("#voice").replaceChildren(...voices[STUDENTS[form.get("student")].voices].map((voice) => new Option(voice.split("_").join(" "), voice)));
 }
 
+// One button for each choice, with the first one picked.
+function showChoices(spot, name, choices, onChange) {
+  spot.replaceChildren(
+    ...choices.map(({ value, label }, n) => {
+      const choice = document.createElement("label");
+      const input = document.createElement("input");
+      Object.assign(input, { type: "radio", name, value, defaultChecked: n === 0 });
+      input.addEventListener("change", onChange);
+      const text = document.createElement("span");
+      text.textContent = label;
+      choice.append(input, text);
+      return choice;
+    }),
+  );
+}
+
+function pickStudent() {
+  showStudent(new FormData($("#pick")).get("student"));
+  if (languages.length) showVoices();
+}
+
+$("#translate").addEventListener("click", () => {
+  lesson.translated = !lesson.translated;
+  translateNotes();
+});
 micEl.addEventListener("click", () => (recorder ? recorder.stop() : startRecording()));
 $("#leave").addEventListener("click", leaveLesson);
 $("#exam").addEventListener("click", startExam);
 $("#pick").addEventListener("submit", (event) => {
   event.preventDefault();
-  if ($("#topic").value.trim()) startLesson();
+  if (preparing()) return askToWait();
+  if ($("#topic").value.trim() && languages.length) startLesson();
 });
-document.querySelectorAll("[name=language]").forEach((input) => input.addEventListener("change", showVoices));
-showStudent("chintu");
+showChoices($("#students"), "student", Object.entries(STUDENTS).map(([value, { name }]) => ({ value, label: name })), pickStudent);
+pickStudent();
+prepareTopic(request, () => new FormData($("#pick")).get("language"));
 
 try {
   const health = await request("/api/health");
   languages = await request("/api/languages");
+  showChoices($("#languages"), "language", languages.map(({ id, native }) => ({ value: id, label: native })), showVoices);
   showVoices();
   saveTranscripts(health.transcripts);
   if (health.transcripts) $("#pick-status").textContent = "Testing: this round’s words are saved in the transcripts folder.";

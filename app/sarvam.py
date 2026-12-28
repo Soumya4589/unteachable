@@ -1,48 +1,17 @@
-"""All calls to Sarvam live here: speech to text, chat replies, text to speech."""
+"""All calls to Sarvam live here: listening, replies, decisions, voices, translation and documents."""
 
 import os
 from functools import lru_cache
 
 from sarvamai import SarvamAI
 
+from app import languages
+
 LISTEN_MODEL = "saaras:v4"
 REPLY_MODEL = "sarvam-105b-conversations"
 DECIDE_MODEL = "sarvam-prism"  # Picks from fixed options and never writes text.
 SPEAK_MODEL = "bulbul:v4-flash"
-
-TAMIL_VOICES = [
-    "vijay_ta_narration",
-    "gokul_ta_narration",
-    "aravind_ta_ads",
-    "aravind_ta_suspense",
-]
-
-# "codemix" keeps English words in Latin script and Tamil words in Tamil script.
-# Bulbul reads mixed text best in that same form, so replies are written that way too.
-LANGUAGES = {
-    "tanglish": {
-        "label": "Tanglish",
-        "code": "ta-IN",
-        "listen_mode": "codemix",
-        "voices": TAMIL_VOICES,
-        "style": "casual spoken Tanglish, the way friends in Chennai mix Tamil and English. "
-        "Write Tamil words in Tamil script and English words in Latin script",
-    },
-    "tamil": {
-        "label": "Tamil",
-        "code": "ta-IN",
-        "listen_mode": "transcribe",
-        "voices": TAMIL_VOICES,
-        "style": "simple spoken Tamil, in Tamil script",
-    },
-    "english": {
-        "label": "English",
-        "code": "en-IN",
-        "listen_mode": "transcribe",
-        "voices": ["dev_en_conversational", "deven_en_conversation"],
-        "style": "simple, friendly English",
-    },
-}
+TRANSLATE_MODEL = "mayura:v1"
 
 
 @lru_cache
@@ -52,7 +21,7 @@ def client() -> SarvamAI:
 
 
 def listen(audio: bytes, content_type: str, language: str) -> str:
-    settings = LANGUAGES[language]
+    settings = languages.get(language)
     result = client().speech_to_text.transcribe(
         file=("recording", audio, content_type),
         model=LISTEN_MODEL,
@@ -87,8 +56,59 @@ def speak(text: str, language: str, voice: str) -> str:
     result = client().text_to_speech.convert(
         text=text,
         model=SPEAK_MODEL,
-        language_code=LANGUAGES[language]["code"],
+        language_code=languages.get(language)["code"],
         speaker=voice,
         output_audio_codec="wav",
     )
     return result.audios[0]
+
+
+def topic_from_speech(audio: bytes, content_type: str, language: str) -> str:
+    """Return the spoken topic as a clean title. Dictate finds it among the other words."""
+    result = client().dictate.transcribe(
+        file=("recording", audio, content_type),
+        language_code=languages.get(language)["code"],
+        # "output_rules" makes something new from the whole recording. "style" only tidied the words,
+        # so a long recording came back as full sentences.
+        output_rules="Name the subject the speaker wants to teach, in English and in English "
+        "letters, as a title of at most six words, such as: How the heart works. Write only the "
+        "title, with no full stop. Write nothing if no subject is named.",
+    )
+    title = result.output.text if result.output else ""
+    # For "nothing" it sends an invisible space, which strip() alone would keep.
+    return (title or "").strip(' ."\n\u200b')
+
+
+def translate(text: str, language: str) -> str:
+    """Translate one English notebook line into the lesson's language."""
+    settings = languages.get(language)
+    result = client().text.translate(
+        input=text,
+        source_language_code="en-IN",
+        target_language_code=settings["code"],
+        model=TRANSLATE_MODEL,
+        mode=settings["translate_mode"],
+    )
+    return result.translated_text.strip()
+
+
+def start_reading(filename: str, data: bytes, content_type: str) -> str:
+    """Send study material to Document AI, and return the job's id. Reading takes some seconds."""
+    job = client().doc_ai.parse(file=[(filename, data, content_type)], output_format="md")
+    return job.job_id
+
+
+def reading_status(job_id: str) -> str:
+    return client().doc_ai.get_status(job_id=job_id).status
+
+
+def read_blocks(job_id: str) -> list[str]:
+    """Return the text of a finished document, one string for each block, in reading order."""
+    result = client().doc_ai.get_results(job_id=job_id)
+    return [
+        block.text
+        for document in result.documents
+        for page in document.pages
+        for block in sorted(page.blocks or [], key=lambda block: block.reading_order or 0)
+        if block.text
+    ]

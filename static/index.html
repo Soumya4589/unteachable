@@ -16,11 +16,21 @@
           <p class="brand"><span class="flip">Ulta</span> Teacher</p>
           <h1 data-say="What will you teach {name} today?">What will you teach Chintu today?</h1>
           <label class="hidden" for="topic">Topic</label>
-          <input id="topic" placeholder="Such as: How plants make food" maxlength="120" required autocomplete="off" />
+          <div class="topic">
+            <input id="topic" placeholder="Such as: How plants make food" maxlength="120" required autocomplete="off" />
+            <button id="say-topic" type="button" aria-label="Say the topic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5 11a7 7 0 0 0 14 0M12 18v3" /></svg></button>
+          </div>
+          <p id="topic-status" role="status"></p>
+          <div class="material">
+            <label id="add"><input id="file" type="file" accept="application/pdf,image/jpeg,image/png" /><span>Add study material</span></label>
+            <button id="remove" type="button" hidden>Remove</button>
+            <p id="material-status" role="status">A photo or PDF page, if you have one. The exam will come from it.</p>
+          </div>
         </header>
         <div class="choices">
           <fieldset>
-            <legend data-say="Which {name}?">Which Chintu?</legend>
+            <legend>Who will you teach?</legend>
+            <div class="segments two" id="students"></div>
             <div class="worlds">
               <label><input type="radio" name="scene" value="school" checked /><span class="world"><b>Student</b>Science, maths<i data-face="school happy"></i></span></label>
               <label><input type="radio" name="scene" value="office" /><span class="world office"><b>Professional</b>Tech topics<i data-face="office confused"></i></span></label>
@@ -36,11 +46,7 @@
           </fieldset>
           <fieldset>
             <legend>Teach in</legend>
-            <div class="segments">
-              <label><input type="radio" name="language" value="tanglish" checked /><span>Tanglish</span></label>
-              <label><input type="radio" name="language" value="tamil" /><span lang="ta">தமிழ்</span></label>
-              <label><input type="radio" name="language" value="english" /><span>English</span></label>
-            </div>
+            <div class="segments four" id="languages"></div>
           </fieldset>
           <label class="voice"><span data-say="{name}’s voice (for testing)">Chintu’s voice (for testing)</span> <select id="voice"></select></label>
           <p id="pick-status" role="status"></p>
@@ -62,12 +68,17 @@
           <div id="tabs" hidden>
             <button id="tab-fix" type="button" aria-pressed="true"></button>
             <button id="tab-notes" type="button" aria-pressed="false">Notebook</button>
+            <button id="tab-material" type="button" aria-pressed="false">Material</button>
           </div>
           <div id="fix" tabindex="0" role="region" aria-label="Exam questions to explain again" hidden><ul></ul></div>
           <div class="notebook" tabindex="0" role="region" aria-labelledby="notes-title">
-            <h2 id="notes-title" data-say="{name}’s notebook">Chintu’s notebook</h2>
+            <div class="notes-head">
+              <h2 id="notes-title" data-say="{name}’s notebook">Chintu’s notebook</h2>
+              <button id="translate" type="button" aria-pressed="false" hidden></button>
+            </div>
             <ul id="notes"></ul>
           </div>
+          <div id="material" tabindex="0" role="region" aria-label="Your study material" hidden></div>
         </div>
         <footer>
           <p id="heard"></p>

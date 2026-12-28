@@ -12,8 +12,8 @@ let sitting = null; // The exam being taken now, or null.
 
 // Ask for the basic questions as soon as the lesson starts, so they can't be bent to fit the teaching.
 export function writeBasics(lesson, postJson) {
-  const { language, topic, depth } = lesson;
-  const asking = postJson("/api/exam/basics", { language, topic, depth });
+  const { language, topic, depth, material } = lesson;
+  const asking = postJson("/api/exam/basics", { language, topic, depth, material });
   lesson.basics = asking;
   asking.catch(() => {
     if (lesson.basics === asking) lesson.basics = null; // The exam will ask again.
@@ -24,9 +24,9 @@ export function writeBasics(lesson, postJson) {
 async function getPaper({ lesson, tools, notes }) {
   if (lesson.paper) return lesson.paper;
   if (!lesson.basics) writeBasics(lesson, tools.postJson);
-  const { language, topic, depth } = lesson;
+  const { language, topic, depth, material } = lesson;
   const basics = await lesson.basics;
-  lesson.paper = await tools.postJson("/api/exam/paper", { language, topic, depth, notes, basics });
+  lesson.paper = await tools.postJson("/api/exam/paper", { language, topic, depth, material, notes, basics });
   return lesson.paper;
 }
 

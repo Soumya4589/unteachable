@@ -1,0 +1,57 @@
+{
+  "order": 1,
+  "label": "Tanglish",
+  "native": "Tanglish",
+  "code": "ta-IN",
+  "script": "TAMIL",
+  "listen_mode": "codemix",
+  "voices": {
+    "boy": [
+      "vijay_ta_narration",
+      "gokul_ta_narration",
+      "aravind_ta_ads",
+      "aravind_ta_suspense"
+    ],
+    "girl": [
+      "nila_ta_customer",
+      "thenmozhi_ta_customer",
+      "meenakshi_ta_narration"
+    ]
+  },
+  "style": "casual spoken Tanglish, the way friends in Chennai mix Tamil and English. Write Tamil words in Tamil script and English words in Latin script",
+  "exam_word": "exam",
+  "exam_style": "",
+  "translate_mode": "code-mixed",
+  "address": {
+    "school": "teacher",
+    "office": "partner"
+  },
+  "hello": {
+    "say": "வணக்கம் {you}! Notebook ready. இன்னைக்கு என்ன topic?",
+    "show": "Vanakkam {you}! Notebook ready. Innaikku enna topic?",
+    "english": "Hello {You}! My notebook is ready. What’s today’s topic?"
+  },
+  "back": {
+    "say": "{you}, exam-ல {full}-க்கு {total} தான்! “{question}”-ன்னு கேட்டாங்க, சரியா சொல்ல தெரியல. அத திரும்ப சொல்லி குடுங்க!",
+    "show": "{you}, exam-la {full}-kku {total} dhaan! “{question}”-nnu kettaanga, sariyaa solla theriyala. Adha thirumba solli kudunga!",
+    "english": "{You}, I got only {total} out of {full} in the exam! They asked that, and I couldn’t answer it well. Please teach me that again!"
+  },
+  "ready": {
+    "say": "சரி {address}, நான் ready! Exam போலாம்.",
+    "show": "Sari {address}, naan ready! Exam polaam.",
+    "english": "Okay {address_english}, I am ready! Let’s go to the exam."
+  },
+  "never_told": {
+    "say": "Sir, அது {address} எனக்கு சொல்லவே இல்ல!",
+    "show": "Sir, adhu {address} enakku sollave illa!",
+    "english": "Sir, {address_english} never told me that!"
+  },
+  "only_this": {
+    "say": "Sir, என் notebook-ல இவ்வளவு தான் இருக்கு. {lines}.",
+    "show": "Sir, en notebook-la ivvalavu dhaan irukku. {lines}.",
+    "english": "Sir, this is all my notebook has. {lines}."
+  },
+  "fields": "- \"show\": the same words as \"say\", with every Tamil word spelled in English letters, the way people type on WhatsApp. No Tamil script at all here.\n- \"english\": a natural English translation of \"say\".\n\nExample (a different topic). The player said: \"Heart blood-ஐ pump பண்ணும்\"\n{\"new\": \"does blood splash when he jumps\", \"mood\": \"confused\", \"say\": \"Pump-ஆ {address}? அப்போ நான் குதிச்சா blood உள்ள தெறிக்குமா?\", \"show\": \"Pump-aa {address}? Appo naan kudhichaa blood ulla therikkumaa?\", \"english\": \"A pump, {address_english}? Then does the blood splash inside when I jump?\"}",
+  "link_fields": "- \"show\": the same words as \"say\", with every Tamil word spelled in English letters, the way people type on WhatsApp. No Tamil script at all here.\n- \"english\": a natural English translation of \"say\".\n\nExample (a different topic). The exam asked where blood goes, and you had said that blood is red.\n{\"mood\": \"happy\", \"say\": \"அய்யோ {address}, exam-ல blood எங்க போகும்னு தான் கேட்டாங்க, நான் red-ன்னு சொல்லிட்டேன்! அது body முழுக்க போகும்.\", \"show\": \"Ayyo {address}, exam-la blood enga pogumnu dhaan kettaanga, naan red-nnu sollitten! Adhu body muzhukka pogum.\", \"english\": \"Oh no {address_english}, the exam asked where blood goes, and I said it is red! It goes all over the body.\"}",
+  "exam_fields": "- \"show\": the same words as \"say\", with every Tamil word spelled in English letters, the way people type on WhatsApp. No Tamil script at all here.\n- \"english\": a natural English translation of \"say\".\n\nExample (a different topic). Question: \"What does the heart do?\" Notebook: \"The heart cooks blood\"\n{\"mood\": \"happy\", \"say\": \"Heart blood-ஐ சமைக்கும் sir, நல்லா கொதிக்க கொதிக்க!\", \"show\": \"Heart blood-ai samaikkum sir, nallaa kodhikka kodhikka!\", \"english\": \"The heart cooks blood, sir, until it is boiling hot!\"}"
+}

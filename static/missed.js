@@ -1,5 +1,6 @@
 // The "To fix" page beside the notebook in the second class: each exam question that lost marks,
-// what the student said, what was missing, and the full answer behind a tap.
+// what the student said, what was missing, and the full answer behind a tap. It also opens the
+// pages of the desk, one of which shows the player's own study material.
 import { fill } from "./student.js";
 
 const $ = (selector) => document.querySelector(selector);
@@ -26,6 +27,8 @@ export function pastExam(lesson) {
 function openPage(name) {
   $("#fix").hidden = name !== "fix";
   $(".notebook").hidden = name !== "notes";
+  $("#material").hidden = name !== "material";
+  $("#tab-material").setAttribute("aria-pressed", name === "material");
   $("#tab-fix").setAttribute("aria-pressed", name === "fix");
   $("#tab-notes").setAttribute("aria-pressed", name === "notes");
 }
@@ -56,7 +59,9 @@ function row(item, lesson) {
 
 export function showMissed(lesson) {
   const missed = lesson.second ? missedOnes(lesson) : [];
-  $("#tabs").hidden = !missed.length;
+  $("#tabs").hidden = !missed.length && !lesson.material;
+  $("#tab-fix").hidden = !missed.length;
+  $("#tab-material").hidden = !lesson.material;
   $(".desk").classList.toggle("roomy", missed.length > 0);
   const left = missed.filter(({ covered }) => !covered).length;
   $("#tab-fix").textContent = left ? `To fix (${left})` : "All explained";
@@ -65,9 +70,11 @@ export function showMissed(lesson) {
 
 export function openMissed(lesson) {
   showMissed(lesson);
+  $("#material").textContent = lesson.material;
   openPage(lesson.second ? "fix" : "notes");
   $("#fix").scrollTop = 0;
 }
 
 $("#tab-fix").addEventListener("click", () => openPage("fix"));
 $("#tab-notes").addEventListener("click", () => openPage("notes"));
+$("#tab-material").addEventListener("click", () => openPage("material"));

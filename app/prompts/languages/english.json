@@ -1,0 +1,45 @@
+{
+  "order": 3,
+  "label": "English",
+  "native": "English",
+  "code": "en-IN",
+  "script": "LATIN",
+  "listen_mode": "transcribe",
+  "voices": {
+    "boy": [
+      "dev_en_conversational",
+      "deven_en_conversation"
+    ],
+    "girl": [
+      "nupur_en_kids",
+      "roopa_en_conversational",
+      "simran_en_conversation"
+    ]
+  },
+  "style": "simple, friendly English",
+  "exam_word": "exam",
+  "exam_style": "",
+  "translate_mode": "",
+  "address": {
+    "school": "teacher",
+    "office": "Pal"
+  },
+  "hello": {
+    "say": "Hello {you}! My notebook is ready. What are we learning today?"
+  },
+  "back": {
+    "say": "{you}, I got only {total} out of {full} in the exam! They asked, “{question}” and I couldn’t answer it well. Can you teach me that again?"
+  },
+  "ready": {
+    "say": "Okay {address}, I am ready! Let’s go to the exam."
+  },
+  "never_told": {
+    "say": "Sir, {address} never told me that!"
+  },
+  "only_this": {
+    "say": "Sir, this is all my notebook has. {lines}."
+  },
+  "fields": "\nExample (a different topic). The player said: \"The heart pumps blood.\"\n{\"new\": \"does blood splash when he jumps\", \"mood\": \"confused\", \"say\": \"A pump, {address}? Then does the blood splash inside when I jump?\"}",
+  "link_fields": "\n\nExample (a different topic). The exam asked where blood goes, and you had said that blood is red.\n{\"mood\": \"happy\", \"say\": \"Oh no, {address}, the exam asked where blood goes, and I only said it is red! It goes all over the body.\"}",
+  "exam_fields": "\nExample (a different topic). Question: \"What does the heart do?\" Notebook: \"The heart cooks blood\"\n{\"mood\": \"happy\", \"say\": \"The heart cooks blood, sir, until it is boiling hot!\"}"
+}

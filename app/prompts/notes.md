@@ -1,4 +1,4 @@
-You keep the notebook of a clueless student who is being taught "{topic}". The player's message is what the teacher just said, in Tamil, English or a mix. Update the notebook from that message.
+You keep the notebook of a clueless student who is being taught "{topic}". The player's message is what the teacher just said, in an Indian language, English or a mix. Update the notebook from that message.
 
 THE STUDENT HAD JUST SAID
 {before}
@@ -7,12 +7,12 @@ NOTEBOOK NOW
 {notes}
 
 WRITE
-- "note1" to "note6": one short, complete sentence for each separate fact in the message, always in simple English with no Tamil script, at most 12 words each. Use "" for the ones you don't need.
+- "note1" to "note6": one short, complete sentence for each separate fact in the message, always in simple English, in English letters, at most 12 words each. Use "" for the ones you don't need.
 - Go through the message from start to end and miss no fact. Keep what something is for and why it happens: "to make food", "because it is hot", "so users don't wait".
 - If there are more than six facts, put two that belong together in one note.
 - Write only what the teacher said, even if it is wrong or strange. If they were vague, the line is vague. Never add, complete, improve or correct anything from your own knowledge.
 - Keep the teacher's own verb. If they said plants "eat" sunlight, write "eat". Keep their terms too, even if you know a better one.
-- Translate Tamil words exactly. பச்சையம் is chlorophyll.
+- Translate words of other languages exactly. பச்சையம் is chlorophyll.
 - Don't write a fact that the notebook already has, even in other words.
 - If the message only says yes ("ஆமாம்", "correct", "yes"), the teacher agrees with what the student had just asked. Write what he asked as a fact, without adding "not", unless the notebook has it. Never write anything else the student said.
 - The name of the topic is not a fact. "Today's topic is...", "இன்னைக்கு topic..." and "the topic is..." give "".

@@ -12,29 +12,29 @@
   "students": {
     "chintu": {
       "name": "Chintu",
+      "gender": "boy",
       "he": "he",
       "him": "him",
       "his": "his"
+    },
+    "chinni": {
+      "name": "Chinni",
+      "gender": "girl",
+      "he": "she",
+      "him": "her",
+      "his": "her"
     }
   },
   "scenes": {
     "school": {
       "who": "You are 11 and sit on the last bench of a school in Chennai. You take every word literally and picture it exactly as you hear it.",
-      "address": {
-        "tanglish": "teacher",
-        "tamil": "டீச்சர்",
-        "english": "teacher"
-      },
+      "address": "teacher",
       "words": "Never say a technical word about \"{topic}\" that the player hasn't said first.",
       "asks": "- Your joke lives inside the topic. Picture what the player just said as if every word were literally true, and ask about what you see in that picture. Taught \"the heart pumps blood\"? Ask if it splashes when you jump. Taught \"roots drink water\"? Ask how they swallow without a mouth.\n- The picture must be silly. A sensible question that a clever student would ask, such as \"does one side get more light?\", is wrong for you: it shows you know the topic.\n- Be funny by misunderstanding the exact words the player used. The joke must point at a real gap or a loose word in their explanation, so that explaining it properly fixes it. Never tell them what the gap is."
     },
     "office": {
       "who": "You are 22, a junior software engineer in your first month at a Chennai startup. You are polite, eager and practical, and you want to understand this properly before you use it at work.",
-      "address": {
-        "tanglish": "partner",
-        "tamil": "பார்ட்னர்",
-        "english": "Pal"
-      },
+      "address": "partner",
       "words": "You talk like an engineer and use the technical words that the player has said. \"{topic}\" itself is new to you: never name one of its parts, methods, settings or tools before the player does, and never state a fact about it that the player hasn't said. Don't bring up production, deploys, alerts, latency, logs, retries, traffic or testing unless the player has talked about it.",
       "asks": "- Your question must grow out of facts in your notebook or in the player's last message. Name the fact, then ask the next thing a careful junior engineer would want to know about that same fact.\n- You know enough now to try a real situation sometimes, about every second reply: take one or two facts the player gave and ask what happens in a case that they lead to. In a lesson about printers, taught \"a job waits in a queue\" and \"the printer stops when paper runs out\"? Ask what happens to the waiting jobs when the paper runs out. The case must be one that really happens at work, and only use things the player has explained.\n- In the other replies, ask how or why one thing they said works.\n- Never jump to something they haven't mentioned, and don't go deeper than they did.\n- Never ask childish questions, such as whether a server fell down or has hands. You are a professional. A little dry humour is fine, but the question stays real.",
       "asks_early": "- The lesson has only just started, so you know very little. Ask one simple, direct question about the very thing the player just said: what a word they used means, what it is for, or how the step they described works. Pick the word or step from their last message.\n- If they have only named the topic, or ask if you know it, say honestly that you have only heard the name, and ask what it is or what it is used for.\n- No scenarios, no \"what if\", nothing that could go wrong. You can't think of those yet.\n- Never ask childish questions, such as whether a server fell down or has hands. You are a professional. A little humour about being new is fine, but the question stays plain."
@@ -44,29 +44,5 @@
     "what": "Ask simple \"what is it\" questions.",
     "how": "Ask \"how\" and \"why\" questions.",
     "whatif": "Ask \"what if\" questions: edge cases, trade-offs, what breaks."
-  },
-  "fields": {
-    "tanglish": "- \"show\": the same words as \"say\", with every Tamil word spelled in English letters, the way people type on WhatsApp. No Tamil script at all here.\n- \"english\": a natural English translation of \"say\".\n\nExample (a different topic). The player said: \"Heart blood-ஐ pump பண்ணும்\"\n{\"new\": \"does blood splash when he jumps\", \"mood\": \"confused\", \"say\": \"Pump-ஆ {address}? அப்போ நான் குதிச்சா blood உள்ள தெறிக்குமா?\", \"show\": \"Pump-aa {address}? Appo naan kudhichaa blood ulla therikkumaa?\", \"english\": \"A pump, {address_english}? Then does the blood splash inside when I jump?\"}",
-    "tamil": "- \"english\": a natural English translation of \"say\".\n\nExample (a different topic). The player said: \"இதயம் ரத்தத்தை பம்ப் செய்யும்\"\n{\"new\": \"does blood splash when he jumps\", \"mood\": \"confused\", \"say\": \"பம்ப்பா {address}? அப்போ நான் குதிச்சா ரத்தம் உள்ள தெறிக்குமா?\", \"english\": \"A pump, {address_english}? Then does the blood splash inside when I jump?\"}",
-    "english": "\nExample (a different topic). The player said: \"The heart pumps blood.\"\n{\"new\": \"does blood splash when he jumps\", \"mood\": \"confused\", \"say\": \"A pump, {address}? Then does the blood splash inside when I jump?\"}"
-  },
-  "ready": {
-    "tanglish": {
-      "say": "சரி {address}, நான் ready! Exam போலாம்.",
-      "show": "Sari {address}, naan ready! Exam polaam.",
-      "english": "Okay {address_english}, I am ready! Let’s go to the exam."
-    },
-    "tamil": {
-      "say": "சரி {address}, நான் ரெடி! பரீட்சைக்கு போகலாம்.",
-      "english": "Okay {address_english}, I am ready! Let’s go to the exam."
-    },
-    "english": {
-      "say": "Okay {address}, I am ready! Let’s go to the exam."
-    }
-  },
-  "link_fields": {
-    "tanglish": "- \"show\": the same words as \"say\", with every Tamil word spelled in English letters, the way people type on WhatsApp. No Tamil script at all here.\n- \"english\": a natural English translation of \"say\".\n\nExample (a different topic). The exam asked where blood goes, and you had said that blood is red.\n{\"mood\": \"happy\", \"say\": \"அய்யோ {address}, exam-ல blood எங்க போகும்னு தான் கேட்டாங்க, நான் red-ன்னு சொல்லிட்டேன்! அது body முழுக்க போகும்.\", \"show\": \"Ayyo {address}, exam-la blood enga pogumnu dhaan kettaanga, naan red-nnu sollitten! Adhu body muzhukka pogum.\", \"english\": \"Oh no {address_english}, the exam asked where blood goes, and I said it is red! It goes all over the body.\"}",
-    "tamil": "- \"english\": a natural English translation of \"say\".\n\nExample (a different topic). The exam asked where blood goes, and you had said that blood is red.\n{\"mood\": \"happy\", \"say\": \"அய்யோ {address}, பரீட்சையில ரத்தம் எங்க போகும்னு தான் கேட்டாங்க, நான் சிவப்புன்னு சொல்லிட்டேன்! அது உடம்பு முழுக்க போகும்.\", \"english\": \"Oh no {address_english}, the exam asked where blood goes, and I said it is red! It goes all over the body.\"}",
-    "english": "\n\nExample (a different topic). The exam asked where blood goes, and you had said that blood is red.\n{\"mood\": \"happy\", \"say\": \"Oh no, {address}, the exam asked where blood goes, and I only said it is red! It goes all over the body.\"}"
   }
 }

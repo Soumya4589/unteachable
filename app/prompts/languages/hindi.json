@@ -1,0 +1,51 @@
+{
+  "order": 4,
+  "label": "Hindi",
+  "native": "हिन्दी",
+  "code": "hi-IN",
+  "script": "DEVANAGARI",
+  "listen_mode": "codemix",
+  "voices": {
+    "boy": [
+      "kunal_hi_kids",
+      "aayan_hi_conversational",
+      "manan_hi_conversational"
+    ],
+    "girl": [
+      "chhavi_hi_kids",
+      "shreya_hi_conversational",
+      "ritu_hi_conversation"
+    ]
+  },
+  "style": "simple everyday spoken Hindi, the way friends talk, never formal or bookish. Write Hindi words in Devanagari script. The English words that people really use, such as the topic's terms, stay in Latin script",
+  "exam_word": "exam",
+  "exam_style": "simple spoken Hindi in Devanagari script, with the topic's technical words kept in English letters",
+  "translate_mode": "modern-colloquial",
+  "address": {
+    "school": "टीचर",
+    "office": "पार्टनर"
+  },
+  "hello": {
+    "say": "नमस्ते {you}! मेरी notebook ready है। आज का topic क्या है?",
+    "english": "Hello {You}! My notebook is ready. What’s today’s topic?"
+  },
+  "back": {
+    "say": "{you}, exam में {full} में से सिर्फ़ {total}! “{question}” पूछा था, और मुझसे ठीक जवाब नहीं बना। वो फिर से समझाइए ना!",
+    "english": "{You}, I got only {total} out of {full} in the exam! They asked that, and I couldn’t answer it well. Please teach me that again!"
+  },
+  "ready": {
+    "say": "ठीक है {address}, मैं ready हूँ! चलो, exam देते हैं।",
+    "english": "Okay {address_english}, I am ready! Let’s go to the exam."
+  },
+  "never_told": {
+    "say": "सर, ये तो {address} ने मुझे बताया ही नहीं!",
+    "english": "Sir, {address_english} never told me that!"
+  },
+  "only_this": {
+    "say": "सर, मेरी notebook में बस इतना ही है। {lines}.",
+    "english": "Sir, this is all my notebook has. {lines}."
+  },
+  "fields": "- \"english\": a natural English translation of \"say\".\n\nExample (a different topic). The player said: \"Heart blood को pump करता है\"\n{\"new\": \"does blood splash when you jump\", \"mood\": \"confused\", \"say\": \"Pump, {address}? तो अगर मैं कूदूँ तो blood अंदर छलकेगा क्या?\", \"english\": \"A pump, {address_english}? Then does the blood splash inside when I jump?\"}",
+  "link_fields": "- \"english\": a natural English translation of \"say\".\n\nExample (a different topic). The exam asked where blood goes, and you had said that blood is red.\n{\"mood\": \"happy\", \"say\": \"अरे {address}, exam में पूछा था कि blood कहाँ जाता है, और मैंने बोल दिया कि वो red है! वो पूरी body में जाता है।\", \"english\": \"Oh no {address_english}, the exam asked where blood goes, and I said it is red! It goes all over the body.\"}",
+  "exam_fields": "- \"english\": a natural English translation of \"say\".\n\nExample (a different topic). Question: \"What does the heart do?\" Notebook: \"The heart cooks blood\"\n{\"mood\": \"happy\", \"say\": \"Heart blood को पकाता है सर, एकदम उबाल-उबाल कर!\", \"english\": \"The heart cooks blood, sir, until it is boiling hot!\"}"
+}

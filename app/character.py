@@ -13,7 +13,7 @@ from pathlib import Path
 import httpx
 from sarvamai.core.api_error import ApiError
 
-from app import sarvam
+from app import languages, sarvam
 
 PROMPTS = Path(__file__).resolve().parent / "prompts"
 log = logging.getLogger("uvicorn.error")
@@ -51,15 +51,15 @@ def persona(scene: str, student: str, language: str) -> dict[str, str]:
     world = config["scenes"][scene]
     return config["students"][student] | {
         "who": world["who"],
-        "address": world["address"][language],
-        "address_english": world["address"]["tanglish"],  # For the translation under his words.
+        "address": languages.get(language)["address"][scene],
+        "address_english": world["address"],  # For the translation under the student's words.
     }
 
 
 def ready(scene: str, student: str, language: str) -> dict:
     """Return a safe last line, for when he asks a question although the lesson is over."""
     words = persona(scene, student, language)
-    line = {name: put(text, words) for name, text in settings()["ready"][language].items()}
+    line = {name: put(text, words) for name, text in languages.get(language)["ready"].items()}
     return {"mood": "happy", **line}
 
 
@@ -387,9 +387,9 @@ def link_to_exam(item: dict, words: dict, language: str, message: dict, fields: 
         "mistake": "in a few words what you had answered, which was not enough"
         if item["answered"]
         else "that you had no answer",
-        "exam": "பரீட்சை" if language == "tamil" else "exam",
-        "style": sarvam.LANGUAGES[language]["style"],
-        "fields": put(settings()["link_fields"][language], words),
+        "exam": languages.get(language)["exam_word"],
+        "style": languages.get(language)["style"],
+        "fields": put(languages.get(language)["link_fields"], words),
     }
     return ask(fill("exam_link.md", values), [message], fields, temperature=0.6)
 
@@ -458,8 +458,8 @@ def turn(
         words
         | {
             "depth": config["depths"][depth],
-            "style": sarvam.LANGUAGES[language]["style"],
-            "fields": put(config["fields"][language], words),
+            "style": languages.get(language)["style"],
+            "fields": put(languages.get(language)["fields"], words),
             "words": put(world["words"], words),
             "asks": world.get("asks_early", world["asks"]) if early else world["asks"],
             "notes": numbered,
