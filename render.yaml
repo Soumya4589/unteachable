@@ -1,0 +1,18 @@
+# Settings for the live link on Render. The API key is entered on Render and never kept here.
+services:
+  - type: web
+    name: ulta-teacher
+    runtime: python
+    plan: free
+    region: singapore # The nearest one to India.
+    autoDeployTrigger: "off" # Updates go live only through Manual Deploy.
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /api/health
+    envVars:
+      - key: SARVAM_API_KEY
+        sync: false
+      - key: PYTHON_VERSION
+        value: 3.13.5
+      - key: LIMITS
+        value: "on"

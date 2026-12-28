@@ -56,6 +56,12 @@ Open http://localhost:8000 and allow the microphone when you start talking. Brow
 
 The key stays on the server and is never sent to the browser. To save test rounds as text in `transcripts/`, set `SAVE_TRANSCRIPTS=on` in `.env`. It is off by default.
 
+## Put it online
+
+`render.yaml` holds the settings for [Render](https://render.com). Create a Blueprint from this repo and enter the API key when Render asks for it. New commits don't go live by themselves: use **Manual Deploy**.
+
+`LIMITS=on` caps the daily cost, the rounds at once and the rounds per visitor. The numbers are in `app/limits.py`. They are kept in memory, so run one server process.
+
 ## Tests
 
 The normal tests need no key or internet. The live ones call Sarvam for every language, use a few credits, and print what the student said so that you can check it with a translator.
@@ -77,6 +83,7 @@ The server is Python with FastAPI. The page is plain HTML, CSS and JavaScript, w
 - `app/material.py`: study material
 - `app/languages.py`: loads the language files
 - `app/sarvam.py`: every call to Sarvam
+- `app/limits.py`: limits for the live link, so visitors can’t use up the credits
 - `app/transcript.py`: saves test rounds, when turned on
 - `app/prompts/`: the personality, the languages and all the other prompts, kept apart from the code
 - `static/`: everything the browser loads

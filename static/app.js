@@ -2,6 +2,7 @@ import { closeExam, openExam, writeBasics } from "./exam.js";
 import { back, hello } from "./lines.js";
 import { missedOnes, openMissed, pastExam, showMissed } from "./missed.js";
 import { askToWait, clearMaterial, material, preparing, prepareTopic } from "./prepare.js";
+import { endRound, sendWithPass, startRound } from "./round.js";
 import { face, fill, showStudent, STUDENTS } from "./student.js";
 import { record, said, saveTranscripts, transcriptName } from "./transcript.js";
 
@@ -23,14 +24,17 @@ let recorder = null;
 
 // ---------- Server ----------
 
-async function request(path, options) {
+async function send(path, options) {
   const response = await fetch(path, options);
   const body = await response.json().catch(() => ({}));
   if (!response.ok) {
-    throw new Error(typeof body.detail === "string" ? body.detail : "Something went wrong. Try again.");
+    const error = new Error(typeof body.detail === "string" ? body.detail : "Something went wrong. Try again.");
+    throw Object.assign(error, { status: response.status });
   }
   return body;
 }
+
+const request = (path, options) => sendWithPass(send, path, options);
 
 const postJson = (path, data) =>
   request(path, {
@@ -415,6 +419,7 @@ function teachAgain() {
 function leaveLesson() {
   if (lesson) record(lesson, "_(Left the round.)_");
   lesson = null;
+  endRound();
   player.pause();
   recorder?.stop();
   closeExam();
@@ -459,10 +464,23 @@ $("#translate").addEventListener("click", () => {
 micEl.addEventListener("click", () => (recorder ? recorder.stop() : startRecording()));
 $("#leave").addEventListener("click", leaveLesson);
 $("#exam").addEventListener("click", startExam);
-$("#pick").addEventListener("submit", (event) => {
+$("#pick").addEventListener("submit", async (event) => {
   event.preventDefault();
   if (preparing()) return askToWait();
-  if ($("#topic").value.trim() && languages.length) startLesson();
+  if (!$("#topic").value.trim() || !languages.length) return;
+  prepareSound(); // Before the wait below, because browsers want this straight after the tap.
+  const button = $("#pick .primary");
+  button.disabled = true;
+  try {
+    await startRound(send);
+    $("#pick-status").textContent = "";
+    startLesson();
+  } catch (error) {
+    $("#pick-status").textContent = error.message;
+    $("#pick-status").scrollIntoView({ block: "center" }); // The button can cover it on a phone.
+  } finally {
+    button.disabled = false;
+  }
 });
 showChoices($("#students"), "student", Object.entries(STUDENTS).map(([value, { name }]) => ({ value, label: name })), pickStudent);
 pickStudent();

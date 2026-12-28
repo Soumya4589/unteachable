@@ -5,7 +5,7 @@ from functools import lru_cache
 
 from sarvamai import SarvamAI
 
-from app import languages
+from app import languages, limits
 
 LISTEN_MODEL = "saaras:v4"
 REPLY_MODEL = "sarvam-105b-conversations"
@@ -20,6 +20,15 @@ def client() -> SarvamAI:
     return SarvamAI(api_subscription_key=os.environ["SARVAM_API_KEY"], timeout=30)
 
 
+# What the calls cost, in rupees, from https://docs.sarvam.ai/api/getting-started/pricing (28 Dec
+# 2026, before GST). Only for the daily limit in limits.py.
+RECORDING = 0.25  # Up to 30 seconds. The real length isn't known here.
+LETTER = 2 / 1000  # Speaking and translating.
+PAGE = 0.5
+TOKEN_IN, TOKEN_OUT = 10 / 1_000_000, 25 / 1_000_000
+DECISION = 0.01  # About 2,500 tokens at Rs 4 a million.
+
+
 def listen(audio: bytes, content_type: str, language: str) -> str:
     settings = languages.get(language)
     result = client().speech_to_text.transcribe(
@@ -28,6 +37,7 @@ def listen(audio: bytes, content_type: str, language: str) -> str:
         mode=settings["listen_mode"],
         language_code=settings["code"],
     )
+    limits.spend(RECORDING)
     return (result.transcript or "").strip()
 
 
@@ -35,6 +45,7 @@ def chat(
     system: str, messages: list[dict[str, str]], response_format: dict, temperature: float
 ) -> str:
     """Return the reply as JSON text in the given format."""
+    limits.wait_for_chat()
     result = client().chat.completions_v2(
         model=REPLY_MODEL,
         messages=[{"role": "system", "content": system}, *messages],
@@ -42,12 +53,15 @@ def chat(
         temperature=temperature,
         max_tokens=600,
     )
+    if result.usage:
+        limits.spend(result.usage.prompt_tokens * TOKEN_IN + result.usage.completion_tokens * TOKEN_OUT)
     return result.choices[0].message.content or ""
 
 
 def decide(state: dict, questions: dict) -> dict:
     """Ask Sarvam Prism. Each answer holds a probability for every option."""
     result = client().decisions.create(model=DECIDE_MODEL, state=state, questions=questions)
+    limits.spend(DECISION)
     return result.answers
 
 
@@ -60,6 +74,7 @@ def speak(text: str, language: str, voice: str) -> str:
         speaker=voice,
         output_audio_codec="wav",
     )
+    limits.spend(len(text) * LETTER)
     return result.audios[0]
 
 
@@ -74,6 +89,7 @@ def topic_from_speech(audio: bytes, content_type: str, language: str) -> str:
         "letters, as a title of at most six words, such as: How the heart works. Write only the "
         "title, with no full stop. Write nothing if no subject is named.",
     )
+    limits.spend(RECORDING)
     title = result.output.text if result.output else ""
     # For "nothing" it sends an invisible space, which strip() alone would keep.
     return (title or "").strip(' ."\n\u200b')
@@ -89,6 +105,7 @@ def translate(text: str, language: str) -> str:
         model=TRANSLATE_MODEL,
         mode=settings["translate_mode"],
     )
+    limits.spend(len(text) * LETTER)
     return result.translated_text.strip()
 
 
@@ -105,6 +122,7 @@ def reading_status(job_id: str) -> str:
 def read_blocks(job_id: str) -> list[str]:
     """Return the text of a finished document, one string for each block, in reading order."""
     result = client().doc_ai.get_results(job_id=job_id)
+    limits.spend(PAGE * sum(len(document.pages) for document in result.documents))
     return [
         block.text
         for document in result.documents

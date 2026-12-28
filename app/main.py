@@ -7,13 +7,13 @@ from typing import Annotated, Literal
 
 import httpx
 from dotenv import load_dotenv
-from fastapi import FastAPI, File, Form, HTTPException, Path, Request, Response, UploadFile
+from fastapi import Depends, FastAPI, File, Form, HTTPException, Path, Request, Response, UploadFile
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import AfterValidator, BaseModel, Field
 from sarvamai.core.api_error import ApiError
 
-from app import character, exam, languages, material, sarvam, transcript
+from app import character, exam, languages, limits, material, sarvam, transcript
 
 ROOT = FilePath(__file__).resolve().parent.parent
 load_dotenv(ROOT / ".env")
@@ -31,6 +31,8 @@ def known_language(language: str) -> str:
 Language = Annotated[str, AfterValidator(known_language)]
 MAX_AUDIO_BYTES = 5 * 1024 * 1024
 MAX_MATERIAL_BYTES = 10 * 1024 * 1024
+MAX_REQUEST_BYTES = MAX_MATERIAL_BYTES + 1024 * 1024
+LIMITED = [Depends(limits.check)]  # For every call that costs credits. See limits.py.
 Notes = Annotated[list[Annotated[str, Field(max_length=200)]], Field(max_length=120)]
 
 
@@ -152,6 +154,8 @@ def network_error(_: Request, error: httpx.TransportError) -> JSONResponse:
 @app.middleware("http")
 async def check_for_new_files(request: Request, call_next) -> Response:
     """Make browsers ask if a file has changed. Without this, a refresh could mix old and new files."""
+    if int(request.headers.get("content-length") or 0) > MAX_REQUEST_BYTES:
+        return JSONResponse({"detail": "That file is too big. Use one under 10 MB."}, status_code=413)
     response = await call_next(request)
     response.headers["Cache-Control"] = "no-cache"
     return response
@@ -177,6 +181,12 @@ def list_languages() -> list[dict]:
     ]
 
 
+@app.post("/api/round")
+def start_round(request: Request) -> dict[str, str]:
+    """Give the page a pass for one round, or say why it has to wait. Empty when limits are off."""
+    return {"round": limits.start(limits.visitor(request), request.headers.get("x-round", ""))}
+
+
 def read_audio(audio: UploadFile) -> tuple[bytes, str]:
     """Return a recording and its type, or stop with an error if it is too long."""
     data = audio.file.read(MAX_AUDIO_BYTES + 1)
@@ -189,7 +199,7 @@ def read_audio(audio: UploadFile) -> tuple[bytes, str]:
 # Before the lesson: say the topic instead of typing it, or add study material.
 
 
-@app.post("/api/topic")
+@app.post("/api/topic", dependencies=LIMITED)
 def spoken_topic(
     audio: Annotated[UploadFile, File()], language: Annotated[Language, Form()]
 ) -> dict[str, str]:
@@ -197,7 +207,7 @@ def spoken_topic(
     return {"topic": sarvam.topic_from_speech(data, content_type, language)[:120]}
 
 
-@app.post("/api/material")
+@app.post("/api/material", dependencies=[Depends(limits.check_file)])
 def add_material(file: Annotated[UploadFile, File()]) -> dict[str, str]:
     """Start reading a photo or PDF. The page then asks for the result until it is ready."""
     kind = file.content_type or ""
@@ -210,7 +220,7 @@ def add_material(file: Annotated[UploadFile, File()]) -> dict[str, str]:
     return {"job": sarvam.start_reading(f"material{material.KINDS[kind]}", data, kind)}
 
 
-@app.get("/api/material/{job}")
+@app.get("/api/material/{job}", dependencies=LIMITED)
 def get_material(job: Annotated[str, Path(pattern=r"^[A-Za-z0-9_-]{8,80}$")]) -> dict:
     try:
         return material.result(job)
@@ -218,7 +228,7 @@ def get_material(job: Annotated[str, Path(pattern=r"^[A-Za-z0-9_-]{8,80}$")]) ->
         raise HTTPException(422, str(error)) from error
 
 
-@app.post("/api/translate")
+@app.post("/api/translate", dependencies=LIMITED)
 def translate(body: TranslateRequest) -> dict[str, list[str]]:
     """Translate new notebook lines, which are kept in English, into the lesson's language."""
     if not languages.get(body.language)["translate_mode"]:
@@ -229,7 +239,7 @@ def translate(body: TranslateRequest) -> dict[str, list[str]]:
 # One turn is three calls: listen, turn, speak. The page shows each step as it finishes.
 
 
-@app.post("/api/listen")
+@app.post("/api/listen", dependencies=LIMITED)
 def listen(
     audio: Annotated[UploadFile, File()], language: Annotated[Language, Form()]
 ) -> dict[str, str]:
@@ -245,7 +255,7 @@ def check_choices(student: str = "chintu", scene: str = "school", depth: str = "
         raise HTTPException(422, "Unknown student, scene or depth.")
 
 
-@app.post("/api/turn")
+@app.post("/api/turn", dependencies=LIMITED)
 def turn(body: TurnRequest) -> dict:
     """Return what the character says, their mood and the changes to their notes."""
     check_choices(body.student, body.scene, body.depth)
@@ -272,7 +282,7 @@ def turn(body: TurnRequest) -> dict:
 # then marks for all the answers.
 
 
-@app.post("/api/exam/basics")
+@app.post("/api/exam/basics", dependencies=LIMITED)
 def exam_basics(body: BasicsRequest) -> list[dict]:
     check_choices(depth=body.depth)
     try:
@@ -282,7 +292,7 @@ def exam_basics(body: BasicsRequest) -> list[dict]:
         raise HTTPException(502, "The exam paper got mixed up. Try again.") from error
 
 
-@app.post("/api/exam/paper")
+@app.post("/api/exam/paper", dependencies=LIMITED)
 def exam_paper(body: PaperRequest) -> list[dict]:
     check_choices(depth=body.depth)
     basics = [item.model_dump() for item in body.basics]
@@ -295,7 +305,7 @@ def exam_paper(body: PaperRequest) -> list[dict]:
         raise HTTPException(502, "The exam paper got mixed up. Try again.") from error
 
 
-@app.post("/api/exam/answer")
+@app.post("/api/exam/answer", dependencies=LIMITED)
 def exam_answer(body: ExamAnswerRequest) -> dict:
     check_choices(body.student, body.scene)
     try:
@@ -314,14 +324,14 @@ def exam_answer(body: ExamAnswerRequest) -> dict:
         raise HTTPException(502, "The answer got mixed up. Try again.") from error
 
 
-@app.post("/api/exam/marks")
+@app.post("/api/exam/marks", dependencies=LIMITED)
 def exam_marks(body: MarkRequest) -> dict:
     check_choices(body.student)
     answers = [item.model_dump() for item in body.answers]
     return exam.mark(body.topic, body.student, answers, body.heard, body.notes)
 
 
-@app.post("/api/speak")
+@app.post("/api/speak", dependencies=LIMITED)
 def speak(body: SpeakRequest) -> dict[str, str]:
     if body.voice not in languages.voices(body.language):
         raise HTTPException(422, "Unknown voice for this language.")
