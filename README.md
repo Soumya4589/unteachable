@@ -4,7 +4,21 @@
 
 Explain a topic out loud to Chintu or Chinni, AI students who know only what you tell them. They ask questions, take notes and then sit an exam using nothing but those notes. Their marks show how well you explained it.
 
+**Try it: [ulta-teacher.onrender.com](https://ulta-teacher.onrender.com/)**. Allow the microphone when you start talking. If nobody has used it for a while, the server is asleep, so the first load can take about a minute. If you see an error, wait a little and reload.
+
+<!-- VIDEO: when the YouTube link is ready, replace this line with: **Watch the demo: [YouTube](LINK)** -->
+
 Built with [Sarvam AI](https://www.sarvam.ai) for the Sarvam Year-End Hackathon, December 2026.
+
+## What it can do
+
+- **A real voice lesson** in seven languages: Tanglish, Tamil, English, Hindi, Telugu, Kannada and Malayalam
+- **Two students**, Chintu and Chinni, as a school student or a junior engineer, with voices you can hear before you choose
+- **Questions that look for gaps** in your explanation, at three depths
+- **A live notebook** that crosses out what you correct, in English or your language
+- **An honest exam:** the student says "I wasn't taught that" instead of guessing
+- **A report card** with a reason for every mark lost, then a second lesson on only those parts
+- **Your own study material:** add a photo or PDF, and the exam comes from it
 
 ## How a round works
 
@@ -28,6 +42,8 @@ Chintu is a boy and Chinni is a girl, each with their own drawings and voices. B
 | Examiner | The headmaster | A tough senior engineer |
 
 ## Built with Sarvam
+
+Seven Sarvam products, each with its own job:
 
 | Job | Model |
 |---|---|
