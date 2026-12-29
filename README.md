@@ -6,7 +6,7 @@ Explain a topic out loud to Chintu or Chinni, AI students who know only what you
 
 **Try it: [ulta-teacher.onrender.com](https://ulta-teacher.onrender.com/)**. Allow the microphone when you start talking. If nobody has used it for a while, the server is asleep, so the first load can take about a minute. If you see an error, wait a little and reload.
 
-<!-- VIDEO: when the YouTube link is ready, replace this line with: **Watch the demo: [YouTube](LINK)** -->
+**Watch the demo: [YouTube](https://youtu.be/R_C-N0wKJbk)** (about 7 minutes)
 
 Built with [Sarvam AI](https://www.sarvam.ai) for the Sarvam Year-End Hackathon, December 2026.
 
